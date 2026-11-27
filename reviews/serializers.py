@@ -9,6 +9,7 @@ Tài liệu: https://www.django-rest-framework.org/api-guide/serializers/
 """
 
 from django.contrib.auth import authenticate
+from django.db import transaction
 from rest_framework import serializers
 
 from .models import (
@@ -112,6 +113,30 @@ class NhaHangSerializer(serializers.ModelSerializer):
             "ngay_cap_nhat",
         ]
         read_only_fields = ["id", "slug", "ngay_tao", "ngay_cap_nhat"]
+
+    def validate_ten_quan(self, value):
+        """[MOI 2026-11-27] Chặn trùng tên nhà hàng (không phân biệt hoa/thường)."""
+        ten = (value or "").strip()
+
+        if not ten:
+            raise serializers.ValidationError("Tên quán không được để trống.")
+
+        # Khi sửa mà giữ nguyên tên cũ thì cho phép
+        if self.instance and (
+            (self.instance.ten_quan or "").strip().casefold() == ten.casefold()
+        ):
+            return ten
+
+        trung = NhaHang.objects.filter(ten_quan__iexact=ten)
+        if self.instance:
+            trung = trung.exclude(pk=self.instance.pk)
+
+        if trung.exists():
+            raise serializers.ValidationError(
+                "Nhà hàng với tên này đã tồn tại."
+            )
+
+        return ten
 
     def validate(self, attrs):
         """Kiểm tra giá đến không được nhỏ hơn giá từ."""
@@ -231,6 +256,21 @@ class BaiReviewSerializer(serializers.ModelSerializer):
         required=False,
         write_only=True,
     )
+    # [MOI 2026-11-27] Chọn nhà hàng đã có (gửi id) ...
+    nha_hang = serializers.PrimaryKeyRelatedField(
+        queryset=NhaHang.objects.all(),
+        required=False,
+        allow_null=True,
+        help_text="Chọn nhà hàng đã có bằng id. Bỏ trống nếu tạo nhà hàng mới.",
+    )
+    # ... hoặc gửi thông tin nhà hàng mới để tạo kèm bài review.
+    nha_hang_moi = NhaHangSerializer(
+        write_only=True,
+        required=False,
+        help_text=(
+            "Tạo nhà hàng mới cùng bài review. Không gửi đồng thời với nha_hang."
+        ),
+    )
 
     diem_cua_toi = serializers.SerializerMethodField()
 
@@ -252,6 +292,7 @@ class BaiReviewSerializer(serializers.ModelSerializer):
             "nguoi_dung",
             "ten_nguoi_dung",
             "nha_hang",
+            "nha_hang_moi",
             "ten_nha_hang",
             "tieu_de",
             "noi_dung",
@@ -276,6 +317,60 @@ class BaiReviewSerializer(serializers.ModelSerializer):
             "ngay_tao",
             "ngay_cap_nhat",
         ]
+
+    def validate(self, attrs):
+        """[MOI] Bắt buộc chọn nhà hàng cũ HOẶC gửi nhà hàng mới, không cả hai."""
+        # Ô select "Nha hang" để trống sẽ gửi None; coi như không chọn quán cũ.
+        if attrs.get("nha_hang") is None:
+            attrs.pop("nha_hang", None)
+
+        nha_hang = attrs.get("nha_hang")
+        nha_hang_moi = attrs.get("nha_hang_moi")
+
+        if nha_hang and nha_hang_moi:
+            raise serializers.ValidationError(
+                {
+                    "nha_hang_moi": (
+                        "Chỉ được chọn nhà hàng có sẵn hoặc tạo nhà hàng mới, "
+                        "không gửi cả hai."
+                    )
+                }
+            )
+
+        if self.instance is None and not nha_hang and not nha_hang_moi:
+            raise serializers.ValidationError(
+                {
+                    "nha_hang": (
+                        "Hãy chọn nhà hàng có sẵn (nha_hang) "
+                        "hoặc gửi thông tin nhà hàng mới (nha_hang_moi)."
+                    )
+                }
+            )
+
+        return attrs
+
+    @transaction.atomic
+    def create(self, validated_data):
+        """
+        [MOI] Nếu có nha_hang_moi: tạo nhà hàng trước rồi gắn vào bài review.
+        Dùng transaction.atomic để nếu tạo bài lỗi thì nhà hàng mới cũng rollback.
+        """
+        nha_hang_moi = validated_data.pop("nha_hang_moi", None)
+
+        if nha_hang_moi:
+            validated_data["nha_hang"] = NhaHang.objects.create(**nha_hang_moi)
+
+        return super().create(validated_data)
+
+    @transaction.atomic
+    def update(self, instance, validated_data):
+        """[MOI] Khi sửa bài, cũng có thể tạo nhà hàng mới để thay thế."""
+        nha_hang_moi = validated_data.pop("nha_hang_moi", None)
+
+        if nha_hang_moi:
+            validated_data["nha_hang"] = NhaHang.objects.create(**nha_hang_moi)
+
+        return super().update(instance, validated_data)
 
 
 # ===========================================================================

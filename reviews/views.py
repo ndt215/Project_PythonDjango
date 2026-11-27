@@ -18,16 +18,17 @@ from django.db.models import Q
 from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.permissions import SAFE_METHODS, AllowAny
-
 from .permissions import ChuSoHuuHoacQuanTri, LaQuanTriVien, la_quan_tri
 
+#Hỗ trợ viết 1 API cụ thể,URL tự viết bằng path
 from rest_framework import generics
 
 from .serializers import DangNhapSerializer
 from .serializers import DangKySerializer
-
 from django.contrib.auth import logout as django_logout
+
 from rest_framework.authtoken.models import Token
+
 from rest_framework.permissions import AllowAny, IsAuthenticated
 
 from rest_framework import filters, viewsets
@@ -208,11 +209,12 @@ class ChamDiemViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         """Lọc theo bài review: /api/cham-diem/?bai_review=1"""
-        queryset = super().get_queryset()
-        bai_review_id = self.request.query_params.get("bai_review")
+        queryset = super().get_queryset() # Tương đương với SELECT * FROM cham_diem
+        bai_review_id = self.request.query_params.get("bai_review")# Lấy value từ key=bai_review sau ?
 
-        if bai_review_id:
+        if bai_review_id: #chỉ khi người dùng truyền tham số trên đường dẫn thì bai_rv_id có giá trị
             queryset = queryset.filter(bai_review_id=bai_review_id)
+            #SELECT * FROM cham_diem WHERE bai_review_id = 1
 
         return queryset
 

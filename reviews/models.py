@@ -15,6 +15,7 @@ Sau khi sửa file này, chạy:
 
 from django.conf import settings
 from django.contrib.auth.models import AbstractUser , UserManager
+from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models import Avg, F
@@ -154,6 +155,36 @@ class NhaHang(models.Model):
                 so_thu_tu += 1
             self.slug = slug
         super().save(*args, **kwargs)
+
+    def clean(self):
+        """
+        [MOI 2026-11-27] Kiểm tra trùng tên nhà hàng (không phân biệt hoa/thường).
+        Hàm này được Admin/ModelForm gọi qua full_clean().
+        """
+        super().clean()
+        ten = (self.ten_quan or "").strip()
+
+        if not ten:
+            raise ValidationError({"ten_quan": "Tên quán không được để trống."})
+
+        # Nếu đang sửa và giữ nguyên tên cũ thì bỏ qua (tránh chặn dữ liệu cũ)
+        if self.pk:
+            ten_cu = (
+                NhaHang.objects.filter(pk=self.pk)
+                .values_list("ten_quan", flat=True)
+                .first()
+            )
+            if ten_cu and ten_cu.strip().casefold() == ten.casefold():
+                return
+
+        if (
+            NhaHang.objects.filter(ten_quan__iexact=ten)
+            .exclude(pk=self.pk)
+            .exists()
+        ):
+            raise ValidationError(
+                {"ten_quan": "Nhà hàng với tên này đã tồn tại."}
+            )
 
     @property
     def khoang_gia(self):
