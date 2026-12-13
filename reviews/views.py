@@ -343,6 +343,15 @@ class QuanYeuThichViewSet(viewsets.ModelViewSet):
     permission_classes = [ChuSoHuuHoacQuanTri]
 
     def perform_create(self, serializer):
+        nha_hang = serializer.validated_data["nha_hang"]
+
+        if QuanYeuThich.objects.filter(
+            nguoi_dung=self.request.user, nha_hang=nha_hang
+        ).exists():
+            raise ValidationError(
+                {"chi_tiet": "Bạn đã lưu quán này vào yêu thích rồi."}
+            )
+
         serializer.save(nguoi_dung=self.request.user)
 
 

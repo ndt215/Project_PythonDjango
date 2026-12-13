@@ -1,0 +1,1721 @@
+{
+  "info": {
+    "_postman_id": "0312f1da-e0c0-494a-8c16-7360e1946216",
+    "name": "Măm Măm Food Review - Main Flows",
+    "description": "Bộ request test các luồng chính của dự án Măm Măm Food Review.\n\nThứ tự chạy: 01 → 09.\n\nTrước khi chạy:\n1. Chọn environment 'Măm Măm - Local'.\n2. Sửa adminUsername/adminPassword cho đúng tài khoản superuser.\n3. Chạy request 01 để tạo thành viên mới (username tự sinh).\n4. Với request upload ảnh, chọn một file JPG/PNG trước khi Send.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "01 - Xác thực",
+      "item": [
+        {
+          "name": "01. Đăng ký thành viên mới",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/dang-ky/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "dang-ky"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{memberUsername}}\",\n  \"email\": \"{{memberUsername}}@example.com\",\n  \"ho_ten\": \"Postman Member\",\n  \"mat_khau\": \"{{memberPassword}}\",\n  \"mat_khau_2\": \"{{memberPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "description": "Tạo tài khoản thành viên mới. Username tự sinh theo timestamp nên chạy lại được nhiều lần.",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const name = \"postman_member_\" + Date.now();",
+                  "pm.environment.set(\"memberUsername\", name);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Đăng ký thành công 201\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "const data = pm.response.json();",
+                  "pm.test(\"Có token\", function () {",
+                  "    pm.expect(data.token).to.be.a(\"string\").and.not.empty;",
+                  "});",
+                  "pm.environment.set(\"token\", data.token);",
+                  "pm.environment.set(\"nguoi_dung_id\", data.nguoi_dung.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "02. Đăng nhập thành viên",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/dang-nhap/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "dang-nhap"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{memberUsername}}\",\n  \"password\": \"{{memberPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "description": "Đăng nhập thành viên, lưu token vào environment.",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Đăng nhập thành công 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const data = pm.response.json();",
+                  "pm.test(\"Có token\", function () {",
+                  "    pm.expect(data.token).to.be.a(\"string\").and.not.empty;",
+                  "});",
+                  "pm.environment.set(\"token\", data.token);",
+                  "pm.environment.set(\"nguoi_dung_id\", data.nguoi_dung.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "03. Hồ sơ thành viên",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Token {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/ho-so/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "ho-so"
+              ]
+            }
+          },
+          "description": "Kiểm tra token còn hiệu lực.",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Xem hồ sơ 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const data = pm.response.json();",
+                  "pm.test(\"Đúng tài khoản đang đăng nhập\", function () {",
+                  "    pm.expect(data.username).to.eql(pm.environment.get(\"memberUsername\"));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "04. Đăng nhập admin",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/dang-nhap/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "dang-nhap"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{adminUsername}}\",\n  \"password\": \"{{adminPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "description": "Cần sửa adminUsername/adminPassword trong Environment trước khi chạy.",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Đăng nhập admin 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const data = pm.response.json();",
+                  "pm.environment.set(\"adminToken\", data.token);",
+                  "pm.environment.set(\"admin_id\", data.nguoi_dung.id);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "02 - Nhà hàng & thẻ món ăn",
+      "item": [
+        {
+          "name": "01. Tạo thẻ món ăn (thành viên)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Token {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/the-mon-an/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "the-mon-an"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"ten_the\": \"Thẻ Postman {{$timestamp}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "description": "Thành viên được tạo thẻ món ăn.",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Tạo thẻ thành công 201\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "const data = pm.response.json();",
+                  "pm.environment.set(\"the_id\", data.id);",
+                  "pm.environment.set(\"the_ten\", data.ten_the);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "02. Tạo thẻ trùng tên (mong đợi 400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Token {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/the-mon-an/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "the-mon-an"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"ten_the\": \"{{the_ten}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "description": "Kiểm tra validate trùng tên thẻ món ăn.",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Chặn trùng tên thẻ 400\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "03. Danh sách nhà hàng (công khai)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/nha-hang/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "nha-hang"
+              ]
+            }
+          },
+          "description": "Lưu ID nhà hàng đầu tiên (nếu có) để dùng cho bài review.",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Danh sách nhà hàng 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const data = pm.response.json();",
+                  "if (data.results && data.results.length > 0) {",
+                  "    pm.environment.set(\"nha_hang_id\", data.results[0].id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "04. Tạo nhà hàng (admin)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Token {{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/nha-hang/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "nha-hang"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ten_quan\": \"Quán Postman {{$timestamp}}\",\n  \"dia_chi\": \"1 Nguyễn Huệ\",\n  \"quan_huyen\": \"Quận 1\",\n  \"thanh_pho\": \"TP. Hồ Chí Minh\",\n  \"so_dien_thoai\": \"0900000000\",\n  \"loai_am_thuc\": \"mon_viet\",\n  \"gia_tu\": 20000,\n  \"gia_den\": 50000\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "description": "Admin tạo nhà hàng mới, lưu ID và tên để test trùng.",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Tạo nhà hàng 201\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "const data = pm.response.json();",
+                  "pm.environment.set(\"nha_hang_id\", data.id);",
+                  "pm.environment.set(\"admin_nha_hang_id\", data.id);",
+                  "pm.environment.set(\"quan_ten\", data.ten_quan);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "05. Tạo nhà hàng trùng tên (mong đợi 400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Token {{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/nha-hang/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "nha-hang"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ten_quan\": \"{{quan_ten}}\",\n  \"dia_chi\": \"2 Nguyễn Huệ\",\n  \"quan_huyen\": \"Quận 1\",\n  \"thanh_pho\": \"TP. Hồ Chí Minh\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "description": "Kiểm tra validate trùng tên nhà hàng.",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Chặn trùng tên nhà hàng 400\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "06. Tìm kiếm nhà hàng",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/nha-hang/?search=Postman",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "nha-hang"
+              ],
+              "query": [
+                {
+                  "key": "search",
+                  "value": "Postman"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Tìm kiếm 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "03 - Bài review",
+      "item": [
+        {
+          "name": "01. Tạo bài review với quán có sẵn",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Token {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/bai-review/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "bai-review"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nha_hang\": {{nha_hang_id}},\n  \"tieu_de\": \"Bài review Postman {{$timestamp}}\",\n  \"noi_dung\": \"Nội dung review được tạo từ Postman.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "description": "Tạo bài review bằng nhà hàng đã có.",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Tạo bài review 201\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "const data = pm.response.json();",
+                  "pm.environment.set(\"bai_review_id\", data.id);",
+                  "pm.test(\"Bài mới ở trạng thái chờ duyệt\", function () {",
+                  "    pm.expect(data.trang_thai).to.eql(\"cho_duyet\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "02. Tạo bài review với quán mới",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Token {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/bai-review/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "bai-review"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nha_hang_moi\": {\n    \"ten_quan\": \"Quán Mới Postman {{$timestamp}}\",\n    \"dia_chi\": \"2 Nguyễn Huệ\",\n    \"quan_huyen\": \"Quận 1\",\n    \"thanh_pho\": \"TP. Hồ Chí Minh\",\n    \"loai_am_thuc\": \"mon_viet\",\n    \"gia_tu\": 30000,\n    \"gia_den\": 80000\n  },\n  \"tieu_de\": \"Bài quán mới Postman {{$timestamp}}\",\n  \"noi_dung\": \"Tạo quán mới ngay khi viết bài.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Tạo bài + quán mới 201\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "const data = pm.response.json();",
+                  "pm.environment.set(\"bai_review_moi_id\", data.id);",
+                  "pm.test(\"Có tên nhà hàng mới\", function () {",
+                  "    pm.expect(data.ten_nha_hang).to.include(\"Quán Mới Postman\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "03. Danh sách bài review công khai",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/bai-review/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "bai-review"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Danh sách công khai 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const data = pm.response.json();",
+                  "pm.test(\"Chỉ trả về bài đã đăng\", function () {",
+                  "    pm.expect(data.results).to.be.an(\"array\");",
+                  "    data.results.forEach(function (item) {",
+                  "        pm.expect(item.trang_thai).to.eql(\"da_dang\");",
+                  "    });",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "04. Admin duyệt bài review",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Token {{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/bai-review/{{bai_review_id}}/duyet/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "bai-review",
+                "{{bai_review_id}}",
+                "duyet"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Duyệt bài 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const data = pm.response.json();",
+                  "pm.test(\"Bài đã đăng\", function () {",
+                  "    pm.expect(data.trang_thai).to.eql(\"da_dang\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "05. Xem chi tiết bài review",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/bai-review/{{bai_review_id}}/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "bai-review",
+                "{{bai_review_id}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Chi tiết bài review 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const data = pm.response.json();",
+                  "pm.test(\"Có danh sách chấm điểm\", function () {",
+                  "    pm.expect(data.danh_sach_cham_diem).to.be.an(\"array\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "06. Thành viên sửa bài của mình",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Token {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/bai-review/{{bai_review_id}}/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "bai-review",
+                "{{bai_review_id}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"tieu_de\": \"Đã sửa bằng Postman {{$timestamp}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Sửa bài của mình 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "04 - Chấm điểm & bình luận",
+      "item": [
+        {
+          "name": "01. Chấm điểm bài review",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Token {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/cham-diem/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "cham-diem"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"bai_review\": {{bai_review_id}},\n  \"vi_giac\": 5,\n  \"khong_gian\": 4,\n  \"phuc_vu\": 5,\n  \"gia_ca\": 4\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Chấm điểm 201\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "const data = pm.response.json();",
+                  "pm.environment.set(\"cham_diem_id\", data.id);",
+                  "pm.test(\"Có điểm trung bình\", function () {",
+                  "    pm.expect(data.diem_trung_binh).to.be.a(\"number\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "02. Chấm điểm trùng (mong đợi 400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Token {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/cham-diem/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "cham-diem"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"bai_review\": {{bai_review_id}},\n  \"vi_giac\": 3,\n  \"khong_gian\": 3,\n  \"phuc_vu\": 3,\n  \"gia_ca\": 3\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Chặn chấm trùng 400\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "03. Danh sách điểm theo bài",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/cham-diem/?bai_review={{bai_review_id}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "cham-diem"
+              ],
+              "query": [
+                {
+                  "key": "bai_review",
+                  "value": "{{bai_review_id}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Danh sách điểm 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "04. Bình luận bài review",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Token {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/binh-luan/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "binh-luan"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"bai_review\": {{bai_review_id}},\n  \"noi_dung\": \"Bình luận được tạo từ Postman.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Tạo bình luận 201\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "const data = pm.response.json();",
+                  "pm.environment.set(\"binh_luan_id\", data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "05. Danh sách bình luận",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/binh-luan/?bai_review={{bai_review_id}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "binh-luan"
+              ],
+              "query": [
+                {
+                  "key": "bai_review",
+                  "value": "{{bai_review_id}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Danh sách bình luận 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "05 - Hình ảnh",
+      "item": [
+        {
+          "name": "01. Upload ảnh cho bài review (chọn file)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Token {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/hinh-anh/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "hinh-anh"
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "bai_review",
+                  "value": "{{bai_review_id}}",
+                  "type": "text"
+                },
+                {
+                  "key": "hinh_anh",
+                  "type": "file",
+                  "src": []
+                },
+                {
+                  "key": "mo_ta",
+                  "value": "Ảnh Postman",
+                  "type": "text"
+                },
+                {
+                  "key": "la_anh_bia",
+                  "value": "true",
+                  "type": "text"
+                },
+                {
+                  "key": "thu_tu",
+                  "value": "0",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "description": "Trong Postman, mở request này, chọn một file ảnh JPG/PNG ở field hinh_anh trước khi Send.",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Upload ảnh 201\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "const data = pm.response.json();",
+                  "pm.environment.set(\"hinh_anh_id\", data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "02. Danh sách ảnh theo bài",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/hinh-anh/?bai_review={{bai_review_id}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "hinh-anh"
+              ],
+              "query": [
+                {
+                  "key": "bai_review",
+                  "value": "{{bai_review_id}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Danh sách ảnh 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "06 - Tương tác",
+      "item": [
+        {
+          "name": "01. Thích bài review",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Token {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/luot-thich/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "luot-thich"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"bai_review\": {{bai_review_id}}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Thích bài 201\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "const data = pm.response.json();",
+                  "pm.environment.set(\"luot_thich_id\", data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "02. Lưu quán yêu thích",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Token {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/quan-yeu-thich/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "quan-yeu-thich"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"nha_hang\": {{nha_hang_id}}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Lưu quán 201\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "const data = pm.response.json();",
+                  "pm.environment.set(\"quan_yeu_thich_id\", data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "03. Theo dõi admin",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Token {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/theo-doi/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "theo-doi"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"nguoi_duoc_theo_doi\": {{admin_id}}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Theo dõi 201\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "const data = pm.response.json();",
+                  "pm.environment.set(\"theo_doi_id\", data.id);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "07 - Báo cáo",
+      "item": [
+        {
+          "name": "01. Gửi báo cáo",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Token {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/bao-cao/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "bao-cao"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tieu_de\": \"Báo cáo từ Postman\",\n  \"noi_dung\": \"Nội dung báo cáo kiểm thử quy trình xử lý.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Gửi báo cáo 201\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "const data = pm.response.json();",
+                  "pm.environment.set(\"bao_cao_id\", data.id);",
+                  "pm.test(\"Mặc định chờ xử lý\", function () {",
+                  "    pm.expect(data.trang_thai).to.eql(\"cho_xu_ly\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "02. Thành viên xem báo cáo chưa xử lý (mong đợi 404)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Token {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/bao-cao/{{bao_cao_id}}/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "bao-cao",
+                "{{bao_cao_id}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Chưa xử lý thì thành viên không thấy 404\", function () {",
+                  "    pm.response.to.have.status(404);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "03. Admin chuyển báo cáo sang đã xử lý",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Token {{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/bao-cao/{{bao_cao_id}}/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "bao-cao",
+                "{{bao_cao_id}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"trang_thai\": \"da_xu_ly\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Admin cập nhật trạng thái 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const data = pm.response.json();",
+                  "pm.test(\"Đã xử lý\", function () {",
+                  "    pm.expect(data.trang_thai).to.eql(\"da_xu_ly\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "04. Thành viên xem báo cáo đã xử lý của mình",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Token {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/bao-cao/{{bao_cao_id}}/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "bao-cao",
+                "{{bao_cao_id}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Xem báo cáo đã xử lý 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const data = pm.response.json();",
+                  "pm.test(\"Đúng báo cáo\", function () {",
+                  "    pm.expect(data.id).to.eql(Number(pm.environment.get(\"bao_cao_id\")));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "05. Danh sách báo cáo đã xử lý của thành viên",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Token {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/bao-cao/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "bao-cao"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Danh sách báo cáo 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const data = pm.response.json();",
+                  "pm.test(\"Có ít nhất một báo cáo\", function () {",
+                  "    pm.expect(data.count).to.be.at.least(1);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "08 - Thống kê & kiểm tra quyền",
+      "item": [
+        {
+          "name": "01. Thống kê tổng quan (admin)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Token {{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/tong-quan/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tong-quan"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Thống kê 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "02. Thành viên tạo nhà hàng (mong đợi 403)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Token {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/nha-hang/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "nha-hang"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ten_quan\": \"Quán Không Được Tạo {{$timestamp}}\",\n  \"dia_chi\": \"3 Nguyễn Huệ\",\n  \"quan_huyen\": \"Quận 1\",\n  \"thanh_pho\": \"TP. Hồ Chí Minh\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Chặn thành viên tạo nhà hàng 403\", function () {",
+                  "    pm.response.to.have.status(403);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "03. Thành viên xem người dùng (mong đợi 403)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Token {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/nguoi-dung/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "nguoi-dung"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Chặn thành viên xem người dùng 403\", function () {",
+                  "    pm.response.to.have.status(403);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "04. Thành viên tự duyệt bài (mong đợi 403)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Token {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/bai-review/{{bai_review_id}}/duyet/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "bai-review",
+                "{{bai_review_id}}",
+                "duyet"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Chặn thành viên duyệt bài 403\", function () {",
+                  "    pm.response.to.have.status(403);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "09 - Đăng xuất",
+      "item": [
+        {
+          "name": "01. Đăng xuất thành viên",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Token {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/dang-xuat/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "dang-xuat"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Đăng xuất 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "02. Hồ sơ sau đăng xuất (mong đợi 401)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Token {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/ho-so/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "ho-so"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Token cũ bị từ chối 401\", function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

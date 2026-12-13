@@ -431,10 +431,16 @@ class LuotThichSerializer(serializers.ModelSerializer):
 
 
 class QuanYeuThichSerializer(serializers.ModelSerializer):
+    # [SUA 2026-12-13] Người dùng do server gán, không cho client tự chọn.
+    nguoi_dung = serializers.PrimaryKeyRelatedField(read_only=True)
+
     class Meta:
         model = QuanYeuThich
         fields = ["id", "nguoi_dung", "nha_hang", "ngay_tao"]
-        read_only_fields = ["id", "ngay_tao"]
+        read_only_fields = ["id", "nguoi_dung", "ngay_tao"]
+        # Bỏ UniqueTogetherValidator tự sinh vì nguoi_dung là read-only;
+        # việc chống trùng do UniqueConstraint + view xử lý.
+        validators = []
 
 
 class TheoDoiSerializer(serializers.ModelSerializer):
