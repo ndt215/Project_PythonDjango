@@ -11,7 +11,15 @@ from django.test import TestCase, override_settings
 from PIL import Image
 from rest_framework.test import APIClient
 
-from .models import BaiReview, ChamDiem, HinhAnh, NguoiDung, NhaHang
+from .models import (
+    BaiReview,
+    BaoCao,
+    ChamDiem,
+    HinhAnh,
+    NguoiDung,
+    NhaHang,
+    TheMonAn,
+)
 
 
 def tao_anh_jpeg(ten="test.jpg"):
@@ -222,6 +230,106 @@ class ChamDiemVaHinhAnhTests(TestCase):
         self.assertEqual(r.data["nguoi_dung"], self.a.id)
         self.assertEqual(r.data["trang_thai"], "cho_duyet")
 
+    def test_tao_bai_kem_nha_hang_moi(self):
+        """Thành viên thường vẫn tạo được nhà hàng mới khi viết bài."""
+        so_quan_truoc = NhaHang.objects.count()
+
+        r = self.client_a.post(
+            "/api/bai-review/",
+            {
+                "tieu_de": "Bài có quán mới",
+                "noi_dung": "Quán mới mở, đồ ăn ổn.",
+                "nha_hang_moi": {
+                    "ten_quan": "Quán Mới Toanh",
+                    "dia_chi": "99 Lê Lợi",
+                    "quan_huyen": "Quận 1",
+                    "thanh_pho": "TP. Hồ Chí Minh",
+                    "loai_am_thuc": "mon_viet",
+                    "gia_tu": 20000,
+                    "gia_den": 50000,
+                },
+            },
+            format="json",
+        )
+
+        self.assertEqual(r.status_code, 201, r.data)
+        self.assertEqual(NhaHang.objects.count(), so_quan_truoc + 1)
+
+        bai = BaiReview.objects.get(pk=r.data["id"])
+        self.assertEqual(bai.nha_hang.ten_quan, "Quán Mới Toanh")
+        self.assertEqual(bai.nguoi_dung_id, self.a.id)
+        self.assertEqual(bai.trang_thai, BaiReview.TrangThai.CHO_DUYET)
+
+    def test_tao_bai_voi_nha_hang_co_san(self):
+        r = self.client_a.post(
+            "/api/bai-review/",
+            {
+                "nha_hang": self.nha_hang.id,
+                "tieu_de": "Bài dùng quán có sẵn",
+                "noi_dung": "Nội dung",
+            },
+            format="json",
+        )
+
+        self.assertEqual(r.status_code, 201, r.data)
+        self.assertEqual(r.data["nha_hang"], self.nha_hang.id)
+
+    def test_phai_chon_hoac_tao_nha_hang(self):
+        # Thiếu cả hai
+        r = self.client_a.post(
+            "/api/bai-review/",
+            {"tieu_de": "Thiếu quán", "noi_dung": "Nội dung"},
+            format="json",
+        )
+        self.assertEqual(r.status_code, 400, r.data)
+
+        # Gửi cả hai
+        r = self.client_a.post(
+            "/api/bai-review/",
+            {
+                "nha_hang": self.nha_hang.id,
+                "nha_hang_moi": {
+                    "ten_quan": "Quán Thừa",
+                    "dia_chi": "1 Lê Lợi",
+                    "quan_huyen": "Quận 1",
+                    "thanh_pho": "TP. Hồ Chí Minh",
+                },
+                "tieu_de": "Gửi cả hai",
+                "noi_dung": "Nội dung",
+            },
+            format="json",
+        )
+        self.assertEqual(r.status_code, 400, r.data)
+
+    def test_khong_tao_nha_hang_trung_ten(self):
+        """Tên nhà hàng không được trùng (kể cả khác hoa/thường)."""
+        du_lieu = {
+            "ten_quan": "Quán Test",  # trùng self.nha_hang
+            "dia_chi": "2 Lê Lợi",
+            "quan_huyen": "Quận 1",
+            "thanh_pho": "TP. Hồ Chí Minh",
+        }
+
+        # Tạo trực tiếp qua API nhà hàng (admin)
+        r = self.client_admin.post("/api/nha-hang/", du_lieu, format="json")
+        self.assertEqual(r.status_code, 400, r.data)
+
+        # Tạo kèm bài review, tên viết khác hoa/thường
+        r = self.client_a.post(
+            "/api/bai-review/",
+            {
+                "tieu_de": "Bài dùng quán trùng tên",
+                "noi_dung": "Nội dung",
+                "nha_hang_moi": {
+                    **du_lieu,
+                    "ten_quan": "quán test",
+                },
+            },
+            format="json",
+        )
+        self.assertEqual(r.status_code, 400, r.data)
+        self.assertEqual(NhaHang.objects.filter(ten_quan__iexact="quán test").count(), 1)
+
     def test_chi_chu_bai_hoac_admin_duoc_sua(self):
         r = self.client_b.patch(
             f"/api/bai-review/{self.bai.id}/",
@@ -239,3 +347,160 @@ class ChamDiemVaHinhAnhTests(TestCase):
 
         r = self.client_admin.post(f"/api/bai-review/{self.bai.id}/duyet/")
         self.assertEqual(r.status_code, 200, r.data)
+
+    # ------------------------------------------------------------------
+    # BÁO CÁO
+    # ------------------------------------------------------------------
+    def test_thanh_vien_gui_bao_cao_va_chi_admin_xem_duoc(self):
+        # Thành viên A gửi báo cáo, cố gửi kèm nguoi_dung của B để mạo danh
+        r = self.client_a.post(
+            "/api/bao-cao/",
+            {
+                "nguoi_dung": self.b.id,
+                "tieu_de": "Báo cáo nội dung xấu",
+                "noi_dung": "Bài review có nội dung không phù hợp.",
+                "trang_thai": "da_xu_ly",  # cố tự đặt trạng thái
+            },
+            format="json",
+        )
+        self.assertEqual(r.status_code, 201, r.data)
+        self.assertEqual(r.data["nguoi_dung"], self.a.id)
+        # Thành viên không được tự đánh dấu đã xử lý
+        self.assertEqual(r.data["trang_thai"], "cho_xu_ly")
+
+        bao_cao = BaoCao.objects.get()
+        self.assertEqual(bao_cao.nguoi_dung_id, self.a.id)
+
+        # Báo cáo còn "cho_xu_ly" -> thành viên chưa được xem
+        r = self.client_a.get("/api/bao-cao/")
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual(r.data["count"], 0)
+
+        self.assertEqual(
+            self.client_a.get(f"/api/bao-cao/{bao_cao.id}/").status_code, 404
+        )
+        self.assertEqual(
+            self.client_b.get(f"/api/bao-cao/{bao_cao.id}/").status_code, 404
+        )
+
+        # Thành viên không được sửa/xóa
+        self.assertEqual(
+            self.client_a.delete(f"/api/bao-cao/{bao_cao.id}/").status_code,
+            403,
+        )
+        self.assertEqual(
+            self.client_a.patch(
+                f"/api/bao-cao/{bao_cao.id}/",
+                {"tieu_de": "Sửa trộm"},
+                format="json",
+            ).status_code,
+            403,
+        )
+
+        # Admin xem được
+        r = self.client_admin.get("/api/bao-cao/")
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual(r.data["count"], 1)
+
+        r = self.client_admin.get(f"/api/bao-cao/{bao_cao.id}/")
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual(r.data["tieu_de"], "Báo cáo nội dung xấu")
+
+        # Admin cập nhật trạng thái xử lý
+        r = self.client_admin.patch(
+            f"/api/bao-cao/{bao_cao.id}/",
+            {"trang_thai": "da_xu_ly"},
+            format="json",
+        )
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual(r.data["trang_thai"], "da_xu_ly")
+
+        bao_cao.refresh_from_db()
+        self.assertEqual(bao_cao.trang_thai, "da_xu_ly")
+
+        # A thấy báo cáo đã xử lý của chính mình
+        r = self.client_a.get("/api/bao-cao/")
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual(r.data["count"], 1)
+
+        r = self.client_a.get(f"/api/bao-cao/{bao_cao.id}/")
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual(r.data["trang_thai"], "da_xu_ly")
+
+        # B không thấy báo cáo của A
+        r = self.client_b.get("/api/bao-cao/")
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual(r.data["count"], 0)
+        self.assertEqual(
+            self.client_b.get(f"/api/bao-cao/{bao_cao.id}/").status_code, 404
+        )
+
+    def test_khach_khong_gui_duoc_bao_cao(self):
+        r = self.client_khach.post(
+            "/api/bao-cao/",
+            {"tieu_de": "Báo cáo", "noi_dung": "Nội dung"},
+            format="json",
+        )
+        self.assertIn(r.status_code, (401, 403), r.data)
+        self.assertEqual(BaoCao.objects.count(), 0)
+
+    # ------------------------------------------------------------------
+    # THẺ MÓN ĂN
+    # ------------------------------------------------------------------
+    def test_the_mon_an_trung_ten_va_quyen(self):
+        # Thành viên tạo thẻ mới
+        r = self.client_a.post(
+            "/api/the-mon-an/",
+            {"ten_the": "Món mới"},
+            format="json",
+        )
+        self.assertEqual(r.status_code, 201, r.data)
+        the_id = r.data["id"]
+
+        # Trùng tên, chỉ khác khoảng trắng/hoa thường
+        r = self.client_a.post(
+            "/api/the-mon-an/",
+            {"ten_the": "  món mới  "},
+            format="json",
+        )
+        self.assertEqual(r.status_code, 400, r.data)
+
+        r = self.client_admin.post(
+            "/api/the-mon-an/",
+            {"ten_the": "Món mới"},
+            format="json",
+        )
+        self.assertEqual(r.status_code, 400, r.data)
+
+        # Thẻ khác tên vẫn tạo được (slug tự sinh)
+        r = self.client_a.post(
+            "/api/the-mon-an/",
+            {"ten_the": "Món khác"},
+            format="json",
+        )
+        self.assertEqual(r.status_code, 201, r.data)
+
+        # Khách không được tạo thẻ
+        r = self.client_khach.post(
+            "/api/the-mon-an/",
+            {"ten_the": "Thẻ khách"},
+            format="json",
+        )
+        self.assertIn(r.status_code, (401, 403), r.data)
+
+        # Thành viên không được sửa/xóa thẻ
+        r = self.client_a.patch(
+            f"/api/the-mon-an/{the_id}/",
+            {"ten_the": "Đổi tên"},
+            format="json",
+        )
+        self.assertEqual(r.status_code, 403, r.data)
+
+        # Admin sửa được
+        r = self.client_admin.patch(
+            f"/api/the-mon-an/{the_id}/",
+            {"ten_the": "Món mới"},
+            format="json",
+        )
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual(TheMonAn.objects.filter(ten_the__iexact="món mới").count(), 1)

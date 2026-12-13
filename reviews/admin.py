@@ -10,6 +10,7 @@ from django.contrib.auth.admin import UserAdmin
 
 from .models import (
     BaiReview,
+    BaoCao,
     BinhLuan,
     ChamDiem,
     HinhAnh,
@@ -218,6 +219,17 @@ class LuotThichAdmin(admin.ModelAdmin):
 class QuanYeuThichAdmin(admin.ModelAdmin):
     list_display = ["nguoi_dung", "nha_hang", "ngay_tao"]
     search_fields = ["nguoi_dung__username", "nha_hang__ten_quan"]
+
+
+# ===========================================================================
+# 11. BÁO CÁO
+# ===========================================================================
+@admin.register(BaoCao)
+class BaoCaoAdmin(admin.ModelAdmin):
+    list_display = ["tieu_de", "nguoi_dung", "trang_thai", "ngay_tao"]
+    list_filter = ["trang_thai", "ngay_tao"]
+    search_fields = ["tieu_de", "noi_dung", "nguoi_dung__username"]
+    readonly_fields = ["nguoi_dung", "ngay_tao"]
 
 
 # ===========================================================================

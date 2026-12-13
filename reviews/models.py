@@ -18,7 +18,7 @@ from django.contrib.auth.models import AbstractUser , UserManager
 from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
-from django.db.models import Avg, F
+from django.db.models import Avg, F #F đại diện cho giá trị của một cột trong DB
 from django.utils.text import slugify
 
 
@@ -102,7 +102,7 @@ class NhaHang(models.Model):
 
     ten_quan = models.CharField("Tên quán", max_length=200)
     slug = models.SlugField(
-        "Đường dẫn (slug)",
+        "Đường dẫn(URL)",
         max_length=220,
         unique=True,
         blank=True,
@@ -144,47 +144,10 @@ class NhaHang(models.Model):
     def save(self, *args, **kwargs):
         """Tự sinh slug duy nhất từ tên quán nếu người dùng để trống."""
         if not self.slug:
-            goc = slugify(self.ten_quan)[:200] or "nha-hang"
-            #[:200] cắt đúng 200 ký tự chừa 20 để điền hậu tố
+            goc = slugify(self.ten_quan) or "nha-hang"
             slug = goc
-            so_thu_tu = 2
-            while (
-                    NhaHang.objects.filter(slug=slug).exclude(pk=self.pk).exists()
-            ):
-                slug = f"{goc}-{so_thu_tu}"
-                so_thu_tu += 1
             self.slug = slug
         super().save(*args, **kwargs)
-
-    def clean(self):
-        """
-        [MOI 2026-11-27] Kiểm tra trùng tên nhà hàng (không phân biệt hoa/thường).
-        Hàm này được Admin/ModelForm gọi qua full_clean().
-        """
-        super().clean()
-        ten = (self.ten_quan or "").strip()
-
-        if not ten:
-            raise ValidationError({"ten_quan": "Tên quán không được để trống."})
-
-        # Nếu đang sửa và giữ nguyên tên cũ thì bỏ qua (tránh chặn dữ liệu cũ)
-        if self.pk:
-            ten_cu = (
-                NhaHang.objects.filter(pk=self.pk)
-                .values_list("ten_quan", flat=True)
-                .first()
-            )
-            if ten_cu and ten_cu.strip().casefold() == ten.casefold():
-                return
-
-        if (
-            NhaHang.objects.filter(ten_quan__iexact=ten)
-            .exclude(pk=self.pk)
-            .exists()
-        ):
-            raise ValidationError(
-                {"ten_quan": "Nhà hàng với tên này đã tồn tại."}
-            )
 
     @property
     def khoang_gia(self):
@@ -200,7 +163,7 @@ class TheMonAn(models.Model):
 
     ten_the = models.CharField("Tên thẻ", max_length=100, unique=True)
     slug = models.SlugField(
-        "Đường dẫn (slug)",
+        "Đường dẫn(URL)",
         max_length=120,
         unique=True,
         blank=True,
@@ -217,16 +180,10 @@ class TheMonAn(models.Model):
         return self.ten_the
 
     def save(self, *args, **kwargs):
-        """Tự sinh slug duy nhất từ tên thẻ nếu để trống."""
+        """Tự sinh slug duy nhất nếu để trống."""
         if not self.slug:
             goc = slugify(self.ten_the)[:100] or "the-mon-an"
             slug = goc
-            so_thu_tu = 2
-            while (
-                TheMonAn.objects.filter(slug=slug).exclude(pk=self.pk).exists()
-            ):
-                slug = f"{goc}-{so_thu_tu}"
-                so_thu_tu += 1
             self.slug = slug
         super().save(*args, **kwargs)
 
@@ -243,8 +200,9 @@ class BaiReview(models.Model):
         AN = "an", "Ẩn"
 
     nguoi_dung = models.ForeignKey(
-        settings.AUTH_USER_MODEL,
+        settings.AUTH_USER_MODEL,#AUTH_USER_MODEL theo chuẩn khuyến nghị django
         on_delete=models.CASCADE,
+        #Khi xoa nguoi dung thi xoa baireview lien quan
         related_name="bai_review",
         verbose_name="Người viết",
     )
@@ -444,7 +402,7 @@ class HinhAnh(models.Model):
 # ===========================================================================
 # 7. BÌNH LUẬN
 # ===========================================================================
-class BinhLuan(models.Model):
+class BinhLuan(models.Model): #Bo sung them tra loi binh luan
     """Bình luận của người dùng dưới một bài review."""
 
     bai_review = models.ForeignKey(
@@ -585,3 +543,42 @@ class TheoDoi(models.Model):
 
     def __str__(self):
         return f"{self.nguoi_theo_doi} theo dõi {self.nguoi_duoc_theo_doi}"
+
+
+# ===========================================================================
+# 11. BÁO CÁO
+# ===========================================================================
+class BaoCao(models.Model):
+    '''Ghi nhận báo cáo từ người dùng'''
+
+    class TrangThai(models.TextChoices):
+        CHO_XU_LY = "cho_xu_ly", "Chờ xử lý"
+        DANG_XU_LY = "dang_xu_ly", "Đang xử lý"
+        DA_XU_LY = "da_xu_ly", "Đã xử lý"
+        TU_CHOI = "tu_choi", "Từ chối"
+
+    nguoi_dung = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="bao_cao",
+        verbose_name="Người báo cáo",
+    )
+
+    tieu_de = models.CharField("Tiêu đề", max_length=255)
+    noi_dung = models.TextField("Nội dung báo cáo")
+
+    trang_thai = models.CharField(
+        "Trạng thái xử lý",
+        max_length=20,
+        choices=TrangThai.choices,
+        default=TrangThai.CHO_XU_LY,
+    )
+    ngay_tao = models.DateTimeField("Ngày tạo", auto_now_add=True)
+
+    class Meta:
+        verbose_name = "Báo cáo"
+        verbose_name_plural = "Danh sách báo cáo"
+        ordering = ["-ngay_tao"]
+
+    def __str__(self):
+        return f"{self.nguoi_dung} báo cáo về \"{self.tieu_de}\""

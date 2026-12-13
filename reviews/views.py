@@ -13,9 +13,11 @@ CRUD (List / Create / Retrieve / Update / Destroy) mà không phải viết nhi�
 
 Tài liệu: https://www.django-rest-framework.org/api-guide/viewsets/
 """
-#Phan quyen
-from django.db.models import Q
-from rest_framework.decorators import action
+from django.db.models import Q #query,hỗ trợ thêm OR với NOT
+
+
+from rest_framework.decorators import action #hỗ trợ viết thêm api mong muốn
+
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.permissions import SAFE_METHODS, AllowAny
 from .permissions import ChuSoHuuHoacQuanTri, LaQuanTriVien, la_quan_tri
@@ -33,10 +35,12 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 
 from rest_framework import filters, viewsets
 from rest_framework.response import Response
+
 from rest_framework.views import APIView
 
 from .models import (
     BaiReview,
+    BaoCao,
     BinhLuan,
     ChamDiem,
     HinhAnh,
@@ -49,6 +53,7 @@ from .models import (
 )
 from .serializers import (
     BaiReviewSerializer,
+    BaoCaoSerializer,
     BinhLuanSerializer,
     ChamDiemSerializer,
     HinhAnhSerializer,
@@ -110,7 +115,7 @@ class NhaHangViewSet(viewsets.ModelViewSet):
 # THẺ MÓN ĂN
 # ===========================================================================
 class TheMonAnViewSet(viewsets.ModelViewSet):
-    """CRUD thẻ món ăn."""
+    """CRUD thẻ món ăn: ai cũng đọc; thành viên được tạo mới; admin sửa/xóa."""
 
     queryset = TheMonAn.objects.all()
     serializer_class = TheMonAnSerializer
@@ -120,6 +125,9 @@ class TheMonAnViewSet(viewsets.ModelViewSet):
     def get_permissions(self):
         if self.request.method in SAFE_METHODS:
             return [AllowAny()]
+        # [MOI 2026-12-13] Thành viên đã đăng nhập được tạo thẻ mới
+        if self.request.method == "POST":
+            return [IsAuthenticated()]
         return [LaQuanTriVien()]
 
 
@@ -184,9 +192,11 @@ class BaiReviewViewSet(viewsets.ModelViewSet):
         serializer.save(nguoi_dung=self.request.user)
 
     @action(
-        detail=True,
+        detail=True, #False thì không cần pk
         methods=["post"],
         permission_classes=[LaQuanTriVien],
+        #Action cho phép truyền các thuộc tính của API views ở đây là permission nếu
+        #api đang thiết lập khác các thuộc tính của classView đang viết
     )
     def duyet(self, request, pk=None):
         bai = self.get_object()
@@ -350,6 +360,57 @@ class TheoDoiViewSet(viewsets.ModelViewSet):
 
 
 # ===========================================================================
+# BÁO CÁO
+# Người dùng đã đăng nhập được gửi báo cáo; chỉ admin được xem/sửa/xóa.
+# ===========================================================================
+class BaoCaoViewSet(viewsets.ModelViewSet):
+    """
+    - Ai cũng đăng nhập được gửi báo cáo (POST).
+    - Thành viên chỉ xem được báo cáo CỦA MÌNH ở trạng thái "Đã xử lý".
+    - Admin xem/sửa/xóa tất cả báo cáo.
+    """
+
+    queryset = BaoCao.objects.select_related("nguoi_dung")
+    serializer_class = BaoCaoSerializer
+
+    def get_permissions(self):
+        # Được xem danh sách/chi tiết (nội dung được lọc ở get_queryset)
+        if self.action in ("create", "list", "retrieve"):
+            return [IsAuthenticated()]
+        return [LaQuanTriVien()]
+
+    def get_queryset(self):
+        """
+        Admin: thấy tất cả, lọc được ?trang_thai=...
+        Thành viên: chỉ thấy báo cáo do chính mình gửi và đã xử lý.
+        """
+        queryset = super().get_queryset()
+        user = self.request.user
+
+        if not user.is_authenticated:
+            return queryset.none()
+
+        if not la_quan_tri(user):
+            queryset = queryset.filter(
+                nguoi_dung=user,
+                trang_thai=BaoCao.TrangThai.DA_XU_LY,
+            )
+
+        trang_thai = self.request.query_params.get("trang_thai")
+        if trang_thai:
+            queryset = queryset.filter(trang_thai=trang_thai)
+
+        return queryset
+
+    def perform_create(self, serializer):
+        # Server tự gán người báo cáo; thành viên không được tự đặt trạng thái
+        serializer.save(
+            nguoi_dung=self.request.user,
+            trang_thai=BaoCao.TrangThai.CHO_XU_LY,
+        )
+
+
+# ===========================================================================
 # ENDPOINT TỔNG QUAN (dễ kiểm tra API đã chạy hay chưa)
 # ===========================================================================
 class TongQuanView(APIView):
@@ -373,6 +434,7 @@ class TongQuanView(APIView):
             "luot_thich": LuotThich.objects.count(),
             "quan_yeu_thich": QuanYeuThich.objects.count(),
             "theo_doi": TheoDoi.objects.count(),
+            "bao_cao": BaoCao.objects.count(),
         }
 
         return Response(
@@ -383,7 +445,7 @@ class TongQuanView(APIView):
         )
 
 
-class DangNhapView(APIView):
+class DangNhapView(APIView): #Chỉ cần thiết lập post không cần CRUD nên khỏi Create apiView
     permission_classes = [AllowAny]
     authentication_classes = []
 
@@ -408,6 +470,8 @@ class DangKyView(generics.CreateAPIView): #CreateApiView de tao nhu 1 Browsable 
 
     def create(self, request, *args, **kwargs):
         serializer = self.get_serializer(data=request.data)
+        #get tự động lưu context chứa request phục vụ các serializer khác
+
         serializer.is_valid(raise_exception=True)
         user = serializer.save()
         token, _ = Token.objects.get_or_create(user=user)

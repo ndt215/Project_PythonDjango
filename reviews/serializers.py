@@ -14,6 +14,7 @@ from rest_framework import serializers
 
 from .models import (
     BaiReview,
+    BaoCao,
     BinhLuan,
     ChamDiem,
     HinhAnh,
@@ -163,6 +164,29 @@ class TheMonAnSerializer(serializers.ModelSerializer):
         model = TheMonAn
         fields = ["id", "ten_the", "slug", "so_bai_review", "ngay_tao"]
         read_only_fields = ["id", "slug", "ngay_tao"]
+
+    def validate_ten_the(self, value):
+        """[MOI 2026-12-13] Chặn trùng tên thẻ (không phân biệt hoa/thường)."""
+        ten = (value or "").strip()
+
+        if not ten:
+            raise serializers.ValidationError("Tên thẻ không được để trống.")
+
+        if self.instance and (
+            (self.instance.ten_the or "").strip().casefold() == ten.casefold()
+        ):
+            return ten
+
+        trung = TheMonAn.objects.filter(ten_the__iexact=ten)
+        if self.instance:
+            trung = trung.exclude(pk=self.instance.pk)
+
+        if trung.exists():
+            raise serializers.ValidationError(
+                "Thẻ món ăn với tên này đã tồn tại."
+            )
+
+        return ten
 
 
 # ===========================================================================
@@ -434,6 +458,31 @@ class TheoDoiSerializer(serializers.ModelSerializer):
             )
         return attrs
 
+# ===========================================================================
+# BÁO CÁO
+# ===========================================================================
+class BaoCaoSerializer(serializers.ModelSerializer):
+    """Người dùng gửi báo cáo; người báo cáo do server tự gán."""
+
+    ten_nguoi_dung = serializers.CharField(
+        source="nguoi_dung.username",
+        read_only=True,
+    )
+
+    class Meta:
+        model = BaoCao
+        fields = [
+            "id",
+            "nguoi_dung",
+            "ten_nguoi_dung",
+            "tieu_de",
+            "noi_dung",
+            "trang_thai",
+            "ngay_tao",
+        ]
+        read_only_fields = ["id", "nguoi_dung", "ngay_tao"]
+
+
 #   -------
 #   DANG KY
 #   -------
@@ -495,7 +544,7 @@ class DangKySerializer(serializers.ModelSerializer):
 #   ---------------------
 #    CHUC NANG DANG NHAP
 #   ---------------------
-class DangNhapSerializer(serializers.Serializer): #Khong phai mot bang nen kthua Serializer
+class DangNhapSerializer(serializers.Serializer): #Khong phai mot bang nen ke thua Serializer
     """Nhận username/password và xác thực với CSDL."""
 
     username = serializers.CharField()
