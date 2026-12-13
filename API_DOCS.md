@@ -53,7 +53,7 @@
 | 5 | `/api/nguoi-dung/` | Quản lý người dùng | Admin |
 | 6 | `/api/nha-hang/` | Quản lý nhà hàng | Admin |
 | 7 | `/api/the-mon-an/` | Quản lý thẻ món ăn | Thành viên tạo; admin sửa/xóa |
-| 8 | `/api/bai-review/` | Bài review | Thành viên tạo; chủ bài/admin sửa/xóa |
+| 8 | `/api/bai-review/` | Bài review | Thành viên tạo; chủ bài sửa/xóa khi đã duyệt; admin mọi trạng thái |
 | 9 | `/api/cham-diem/` | Chấm điểm bài review | Thành viên tạo; người chấm/admin sửa/xóa |
 | 10 | `/api/hinh-anh/` | Ảnh bài review | Tác giả bài/admin upload |
 | 11 | `/api/binh-luan/` | Bình luận | Thành viên tạo; chủ bình luận/admin sửa/xóa |
@@ -200,8 +200,9 @@ Bộ lọc: `?search=bún`.
 | --- | --- |
 | GET | Công khai (có lọc dữ liệu) |
 | POST | Thành viên đã đăng nhập |
-| PUT / PATCH / DELETE | Chủ bài hoặc admin |
+| PUT / PATCH / DELETE | Chủ bài **chỉ khi bài đã duyệt** (`da_dang`) hoặc admin |
 | POST `/api/bai-review/{id}/duyet/` | Admin |
+| PATCH `/api/bai-review/{id}/trang-thai/` | Admin — đổi trạng thái tự do |
 
 #### Quyền xem
 
@@ -261,6 +262,27 @@ an          Ẩn
 POST /api/bai-review/{id}/duyet/
 Authorization: Token <token_admin>
 ```
+
+#### Admin đổi trạng thái bất kỳ
+
+```http
+PATCH /api/bai-review/{id}/trang-thai/
+Authorization: Token <token_admin>
+Content-Type: application/json
+
+{
+  "trang_thai": "an"
+}
+```
+
+Giá trị hợp lệ: `cho_duyet`, `da_dang`, `an`.
+
+#### Quy tắc sửa/xóa
+
+- Chủ bài **chỉ được** sửa/xóa khi `trang_thai = "da_dang"`.
+- Bài `cho_duyet` hoặc `an`: chủ bài nhận `403`.
+- Admin được sửa/xóa mọi trạng thái.
+- Chỉ admin được đổi `trang_thai`; thành viên gửi `trang_thai` sẽ bị bỏ qua (read-only) và không gọi được action đổi trạng thái.
 
 #### Bộ lọc
 
@@ -517,9 +539,11 @@ Bộ lọc admin: `?trang_thai=cho_xu_ly|dang_xu_ly|da_xu_ly|tu_choi`.
 | 9 | Không theo dõi trùng / tự theo dõi | `TheoDoi` UniqueConstraint + CheckConstraint |
 | 10 | Giá đến ≥ giá từ | `NhaHangSerializer.validate()` |
 | 11 | Chỉ gửi một trong `nha_hang` / `nha_hang_moi` | `BaiReviewSerializer.validate()` |
-| 12 | Không tự duyệt bài / tự đổi chủ bài | `BaiReviewSerializer` read-only + action `duyet` |
-| 13 | Chỉ tác giả bài được upload ảnh | `HinhAnhViewSet.perform_create()` |
-| 14 | Thành viên không tự đặt trạng thái báo cáo | `BaoCaoViewSet.perform_create()` |
+| 12 | Không tự duyệt bài / tự đổi chủ bài | `BaiReviewSerializer` read-only + action admin |
+| 13 | Chủ bài chỉ sửa/xóa bài đã duyệt | `ChuBaiDaDangHoacQuanTri` |
+| 14 | Chỉ admin đổi trạng thái bài | Action `doi_trang_thai` + `LaQuanTriVien` |
+| 15 | Chỉ tác giả bài được upload ảnh | `HinhAnhViewSet.perform_create()` |
+| 16 | Thành viên không tự đặt trạng thái báo cáo | `BaoCaoViewSet.perform_create()` |
 
 ---
 
@@ -604,6 +628,11 @@ Bộ lọc admin: `?trang_thai=cho_xu_ly|dang_xu_ly|da_xu_ly|tu_choi`.
 - [ ] Thành viên tạo bài với `nha_hang_moi` → `201`, quán mới được tạo.
 - [ ] Gửi cả `nha_hang` và `nha_hang_moi` → `400`.
 - [ ] Gửi `trang_thai = "da_dang"` → server vẫn lưu `cho_duyet`.
+- [ ] Chủ bài sửa/xóa bài `cho_duyet` → `403`.
+- [ ] Admin duyệt bài → `da_dang`.
+- [ ] Chủ bài sửa/xóa bài `da_dang` → `200/204`.
+- [ ] Admin đổi trạng thái qua `/trang-thai/` → `200`.
+- [ ] Thành viên gọi `/trang-thai/` → `403`.
 - [ ] Thành viên B sửa bài A → `403`.
 - [ ] Admin duyệt bài → khách thấy bài.
 

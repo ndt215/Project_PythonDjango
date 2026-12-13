@@ -20,7 +20,12 @@ from rest_framework.decorators import action #hỗ trợ viết thêm api mong m
 
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.permissions import SAFE_METHODS, AllowAny
-from .permissions import ChuSoHuuHoacQuanTri, LaQuanTriVien, la_quan_tri
+from .permissions import (
+    ChuBaiDaDangHoacQuanTri,
+    ChuSoHuuHoacQuanTri,
+    LaQuanTriVien,
+    la_quan_tri,
+)
 
 #Hỗ trợ viết 1 API cụ thể,URL tự viết bằng path
 from rest_framework import generics
@@ -148,8 +153,8 @@ class BaiReviewViewSet(viewsets.ModelViewSet):
         "danh_sach_cham_diem__nguoi_dung",
     )
     serializer_class = BaiReviewSerializer
-    # [SUA] Trước đây thiếu dòng này nên thành viên sửa/xóa được bài người khác
-    permission_classes = [ChuSoHuuHoacQuanTri]
+    # [SUA 2026-12-13] Chủ bài chỉ được sửa/xóa khi bài đã duyệt.
+    permission_classes = [ChuBaiDaDangHoacQuanTri]
     filter_backends = [filters.SearchFilter, filters.OrderingFilter]
     search_fields = ["tieu_de", "noi_dung", "nha_hang__ten_quan"]
     ordering_fields = ["ngay_tao", "diem_trung_binh", "luot_thich"]
@@ -201,6 +206,35 @@ class BaiReviewViewSet(viewsets.ModelViewSet):
     def duyet(self, request, pk=None):
         bai = self.get_object()
         bai.trang_thai = BaiReview.TrangThai.DA_DANG
+        bai.save(update_fields=["trang_thai"])
+        return Response({"trang_thai": bai.trang_thai})
+
+    @action(
+        detail=True,
+        methods=["patch"],
+        url_path="trang-thai",
+        permission_classes=[LaQuanTriVien],
+    )
+    def doi_trang_thai(self, request, pk=None):
+        """
+        [MOI 2026-12-13] Admin đổi trạng thái bài review.
+        PATCH /api/bai-review/{id}/trang-thai/
+        Body: {"trang_thai": "cho_duyet|da_dang|an"}
+        """
+        bai = self.get_object()
+        trang_thai = request.data.get("trang_thai")
+
+        if trang_thai not in BaiReview.TrangThai.values:
+            raise ValidationError(
+                {
+                    "trang_thai": (
+                        "Trạng thái không hợp lệ. "
+                        "Chọn: cho_duyet, da_dang hoặc an."
+                    )
+                }
+            )
+
+        bai.trang_thai = trang_thai
         bai.save(update_fields=["trang_thai"])
         return Response({"trang_thai": bai.trang_thai})
 

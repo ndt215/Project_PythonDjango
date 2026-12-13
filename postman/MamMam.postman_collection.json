@@ -761,6 +761,62 @@
               }
             }
           ]
+        },
+        {
+          "name": "07. Admin đổi trạng thái bài review",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Token {{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/bai-review/{{bai_review_moi_id}}/trang-thai/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "bai-review",
+                "{{bai_review_moi_id}}",
+                "trang-thai",
+                ""
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"trang_thai\": \"da_dang\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "description": "Admin đổi trạng thái bài review mới (đang chờ duyệt) sang đã đăng.",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Admin đổi trạng thái 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const data = pm.response.json();",
+                  "pm.test(\"Bài đã đăng\", function () {",
+                  "    pm.expect(data.trang_thai).to.eql(\"da_dang\");",
+                  "});"
+                ]
+              }
+            }
+          ]
         }
       ]
     },

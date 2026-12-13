@@ -330,6 +330,99 @@ class ChamDiemVaHinhAnhTests(TestCase):
         self.assertEqual(r.status_code, 400, r.data)
         self.assertEqual(NhaHang.objects.filter(ten_quan__iexact="quán test").count(), 1)
 
+    def test_chi_sua_xoa_bai_da_duyet(self):
+        """Chủ bài chỉ được sửa/xóa khi bài đã ở trạng thái đã đăng."""
+        cho_duyet = BaiReview.objects.create(
+            nguoi_dung=self.a,
+            nha_hang=self.nha_hang,
+            tieu_de="Bài đang chờ duyệt",
+            noi_dung="Nội dung",
+            trang_thai=BaiReview.TrangThai.CHO_DUYET,
+        )
+
+        # Chưa duyệt: không được sửa/xóa
+        r = self.client_a.patch(
+            f"/api/bai-review/{cho_duyet.id}/",
+            {"tieu_de": "Sửa khi chưa duyệt"},
+            format="json",
+        )
+        self.assertEqual(r.status_code, 403, r.data)
+
+        r = self.client_a.delete(f"/api/bai-review/{cho_duyet.id}/")
+        self.assertEqual(r.status_code, 403, r.data)
+
+        # Admin duyệt
+        r = self.client_admin.post(f"/api/bai-review/{cho_duyet.id}/duyet/")
+        self.assertEqual(r.status_code, 200, r.data)
+
+        cho_duyet.refresh_from_db()
+        self.assertEqual(cho_duyet.trang_thai, "da_dang")
+
+        # Đã duyệt: được sửa
+        r = self.client_a.patch(
+            f"/api/bai-review/{cho_duyet.id}/",
+            {"tieu_de": "Sửa sau khi duyệt"},
+            format="json",
+        )
+        self.assertEqual(r.status_code, 200, r.data)
+
+        # Đã duyệt: được xóa
+        r = self.client_a.delete(f"/api/bai-review/{cho_duyet.id}/")
+        self.assertEqual(r.status_code, 204, r.data)
+
+    def test_admin_doi_trang_thai_bai_review(self):
+        """Chỉ admin được đổi trạng thái; thành viên không được đổi."""
+        bai = BaiReview.objects.create(
+            nguoi_dung=self.a,
+            nha_hang=self.nha_hang,
+            tieu_de="Bài để admin đổi trạng thái",
+            noi_dung="Nội dung",
+            trang_thai=BaiReview.TrangThai.CHO_DUYET,
+        )
+
+        # Thành viên không được gọi action đổi trạng thái
+        r = self.client_a.patch(
+            f"/api/bai-review/{bai.id}/trang-thai/",
+            {"trang_thai": "da_dang"},
+            format="json",
+        )
+        self.assertEqual(r.status_code, 403, r.data)
+
+        # Admin đổi sang ẩn
+        r = self.client_admin.patch(
+            f"/api/bai-review/{bai.id}/trang-thai/",
+            {"trang_thai": "an"},
+            format="json",
+        )
+        self.assertEqual(r.status_code, 200, r.data)
+
+        bai.refresh_from_db()
+        self.assertEqual(bai.trang_thai, "an")
+
+        # Trạng thái không hợp lệ
+        r = self.client_admin.patch(
+            f"/api/bai-review/{bai.id}/trang-thai/",
+            {"trang_thai": "khong_hop_le"},
+            format="json",
+        )
+        self.assertEqual(r.status_code, 400, r.data)
+
+        # Admin đổi lại đã đăng
+        r = self.client_admin.patch(
+            f"/api/bai-review/{bai.id}/trang-thai/",
+            {"trang_thai": "da_dang"},
+            format="json",
+        )
+        self.assertEqual(r.status_code, 200, r.data)
+
+        # Sau khi đã đăng, chủ bài sửa được
+        r = self.client_a.patch(
+            f"/api/bai-review/{bai.id}/",
+            {"tieu_de": "Sửa sau khi admin duyệt"},
+            format="json",
+        )
+        self.assertEqual(r.status_code, 200, r.data)
+
     def test_chi_chu_bai_hoac_admin_duoc_sua(self):
         r = self.client_b.patch(
             f"/api/bai-review/{self.bai.id}/",
