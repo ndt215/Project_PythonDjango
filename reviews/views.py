@@ -19,7 +19,7 @@ from django.db.models import Q #query,hỗ trợ thêm OR với NOT
 from rest_framework.decorators import action #hỗ trợ viết thêm api mong muốn
 
 from rest_framework.exceptions import PermissionDenied, ValidationError
-from rest_framework.permissions import SAFE_METHODS, AllowAny
+from rest_framework.permissions import SAFE_METHODS, AllowAny, IsAuthenticated
 from .permissions import (
     ChuBaiDaDangHoacQuanTri,
     ChuSoHuuHoacQuanTri,
@@ -32,11 +32,9 @@ from rest_framework import generics
 
 from .serializers import DangNhapSerializer
 from .serializers import DangKySerializer
-from django.contrib.auth import logout as django_logout
 
 from rest_framework.authtoken.models import Token
 
-from rest_framework.permissions import AllowAny, IsAuthenticated
 
 from rest_framework import filters, viewsets
 from rest_framework.response import Response
@@ -506,7 +504,8 @@ class DangNhapView(APIView): #Chỉ cần thiết lập post không cần CRUD n
             }
         )
 
-class DangKyView(generics.CreateAPIView): #CreateApiView de tao nhu 1 Browsable API
+class DangKyView(generics.CreateAPIView):
+    # CreateAPIView giúp serializer tự validate và trả JSON cho Postman.
     serializer_class = DangKySerializer
     permission_classes = [AllowAny]
     authentication_classes = []
@@ -531,10 +530,11 @@ class DangXuatView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request):
+        # [SUA 2026-12-14] Đã bỏ SessionAuthentication/Browsable API cho API.
+        # Đăng xuất API = xóa token trong bảng authtoken_token.
+        # Đăng xuất trang Django Admin dùng /admin/logout/ (session riêng).
         if request.auth is not None:
-            request.auth.delete()      # xóa token trong CSDL
-        else:
-            django_logout(request)      # đăng xuất session (Browsable API)
+            request.auth.delete()
 
         return Response({"thong_bao": "Đăng xuất thành công."})
 

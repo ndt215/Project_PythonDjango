@@ -75,7 +75,7 @@ ROOT_URLCONF = "core.urls"
 
 # ---------------------------------------------------------------------------
 # TEMPLATE
-# Phục vụ giao diện Admin và trang "Browsable API" của DRF.
+# Phục vụ giao diện Admin của Django (API chỉ trả JSON cho Postman).
 # ---------------------------------------------------------------------------
 TEMPLATES = [
     {
@@ -165,8 +165,8 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 # ---------------------------------------------------------------------------
 # CẤU HÌNH DJANGO REST FRAMEWORK
 # - Phân trang 10 bản ghi / trang để API gọn gàng.
-# - Cho phép mọi người gọi API (chưa cần đăng nhập) trong giai đoạn học.
-# - Hiển thị giao diện Browsable API để test trực tiếp trên trình duyệt.
+# - API chỉ trả JSON để test bằng Postman (không dùng Browsable API).
+# - Xác thực bằng Token; Django Admin vẫn dùng session riêng.
 # ---------------------------------------------------------------------------
 REST_FRAMEWORK = {
 
@@ -174,15 +174,16 @@ REST_FRAMEWORK = {
         "rest_framework.permissions.IsAuthenticatedOrReadOnly",
     ],
     "DEFAULT_AUTHENTICATION_CLASSES": [
+        # [SUA 2026-12-14] API chỉ dùng Token (test bằng Postman).
+        # Session của Django Admin vẫn hoạt động độc lập qua middleware.
         "rest_framework.authentication.TokenAuthentication",
-        "rest_framework.authentication.SessionAuthentication",
     ],
 
     "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
     "PAGE_SIZE": 10,
     "DEFAULT_RENDERER_CLASSES": [
+        # [SUA 2026-12-14] Bỏ BrowsableAPIRenderer, API chỉ trả JSON.
         "rest_framework.renderers.JSONRenderer",
-        "rest_framework.renderers.BrowsableAPIRenderer",
     ],
 }
 

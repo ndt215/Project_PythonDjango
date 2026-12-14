@@ -2,7 +2,7 @@
 URL gốc của toàn dự án.
 
 - /admin/  -> Trang quản trị Django
-- /api/    -> Toàn bộ REST API của app reviews
+- /api/    -> Toàn bộ REST API JSON của app reviews (test bằng Postman)
 - /media/  -> File ảnh người dùng upload (chỉ phục vụ khi DEBUG = True)
 """
 
@@ -12,7 +12,6 @@ from django.contrib import admin
 from django.urls import include, path
 
 urlpatterns = [
-    path("api-auth/", include("rest_framework.urls")), #Session API
     path("admin/", admin.site.urls),
     # Toàn bộ endpoint API nằm trong app reviews
     path("api/", include("reviews.urls")),

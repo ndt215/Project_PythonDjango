@@ -89,12 +89,12 @@ Nhập username, email và mật khẩu (mật khẩu không hiển thị khi g�
 python manage.py runserver
 ```
 
-Mở trình duyệt:
+Mở Postman (hoặc trình duyệt) để test API:
 
 | Địa chỉ | Mô tả |
 | --- | --- |
-| http://127.0.0.1:8000/api/ | Trang gốc API, liệt kê mọi endpoint |
-| http://127.0.0.1:8000/api/tong-quan/ | Kiểm tra nhanh API và số bản ghi |
+| http://127.0.0.1:8000/api/ | Trang gốc API JSON, liệt kê endpoint |
+| http://127.0.0.1:8000/api/tong-quan/ | Kiểm tra nhanh API (cần token admin) |
 | http://127.0.0.1:8000/api/nha-hang/ | Danh sách nhà hàng (JSON) |
 | http://127.0.0.1:8000/admin/ | Trang quản trị (đăng nhập bằng superuser) |
 
@@ -211,9 +211,9 @@ curl -X POST http://127.0.0.1:8000/api/hinh-anh/ ^
   -F "thu_tu=1"
 ```
 
-> **Gợi ý cho người mới:** mở trực tiếp `http://127.0.0.1:8000/api/nha-hang/`
-> bằng trình duyệt để dùng giao diện **Browsable API** - có form nhập liệu,
-> không cần cài Postman.
+> **Gợi ý test API:** dùng bộ [Postman collection](postman/MamMam.postman_collection.json)
+> kèm [environment](postman/MamMam.postman_environment.json) trong thư mục `postman/`.
+> API chỉ trả JSON (đã tắt Browsable API); trang `/admin/` vẫn dùng giao diện web bình thường.
 
 ---
 

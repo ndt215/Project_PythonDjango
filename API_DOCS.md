@@ -14,11 +14,12 @@
 | Định dạng dữ liệu | JSON (`application/json`) |
 | Upload ảnh | `multipart/form-data` |
 | Phân trang mặc định | 10 bản ghi/trang |
-| Xác thực | Token hoặc session |
+| Xác thực | Token (API test bằng Postman) |
 | Header xác thực | `Authorization: Token <token>` |
 | Trang quản trị | `/admin/` |
-| Trang gốc API | `/api/` |
-| Đăng nhập session (Browsable API) | `/api-auth/login/` |
+| Trang gốc API | `/api/` (JSON) |
+| Đăng xuất API | `POST /api/dang-xuat/` (xóa token) |
+| Đăng xuất Admin | `/admin/logout/` (session Django) |
 
 ### 1.1. Ba nhóm người dùng
 
@@ -89,8 +90,9 @@ DELETE /api/<endpoint>/{id}/      Xóa
 
 - Đăng ký tạo tài khoản `thanh_vien`, mật khẩu được băm, trả `token`.
 - Đăng nhập trả `token` và thông tin người dùng.
-- Đăng xuất xóa token hiện tại (hoặc session).
+- Đăng xuất xóa token hiện tại (API dùng Token, không dùng session).
 - Token dùng cho mọi API cần đăng nhập.
+- Trang Admin đăng nhập/đăng xuất bằng session riêng tại `/admin/`.
 
 Ví dụ đăng nhập:
 
@@ -560,7 +562,7 @@ Bộ lọc admin: `?trang_thai=cho_xu_ly|dang_xu_ly|da_xu_ly|tu_choi`.
 | `reviews/tests.py` | Test tự động |
 | `reviews/migrations/` | Migration CSDL |
 | `core/settings.py` | Cấu hình Django/DRF/CORS/media/SQLite |
-| `core/urls.py` | URL gốc, `/api-auth/`, `/admin/`, `/media/` |
+| `core/urls.py` | URL gốc, `/admin/`, `/media/`, `/api/` |
 
 ---
 
