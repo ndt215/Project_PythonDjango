@@ -21,13 +21,8 @@ router.register("cham-diem", views.ChamDiemViewSet, basename="cham-diem")
 router.register("hinh-anh", views.HinhAnhViewSet, basename="hinh-anh")
 router.register("binh-luan", views.BinhLuanViewSet, basename="binh-luan")
 router.register("luot-thich", views.LuotThichViewSet, basename="luot-thich")
-router.register(
-    "quan-yeu-thich",
-    views.QuanYeuThichViewSet,
-    basename="quan-yeu-thich",
-)
+router.register("quan-yeu-thich",views.QuanYeuThichViewSet,basename="quan-yeu-thich")
 router.register("theo-doi", views.TheoDoiViewSet, basename="theo-doi")
-# [MOI] Báo cáo: thành viên gửi, chỉ admin xem
 router.register("bao-cao", views.BaoCaoViewSet, basename="bao-cao")
 
 urlpatterns = [

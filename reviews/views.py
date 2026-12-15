@@ -15,7 +15,6 @@ Tài liệu: https://www.django-rest-framework.org/api-guide/viewsets/
 """
 from django.db.models import Q #query,hỗ trợ thêm OR với NOT
 
-
 from rest_framework.decorators import action #hỗ trợ viết thêm api mong muốn
 
 from rest_framework.exceptions import PermissionDenied, ValidationError
@@ -81,6 +80,7 @@ class NguoiDungViewSet(viewsets.ModelViewSet):
     permission_classes = [LaQuanTriVien]
 
     filter_backends = [filters.SearchFilter, filters.OrderingFilter]
+    #Bộ lọc áp dụng lên queryset
     search_fields = ["username", "ho_ten", "email"]
     ordering_fields = ["ngay_tao", "username"]
 
@@ -110,6 +110,8 @@ class NhaHangViewSet(viewsets.ModelViewSet):
     def get_permissions(self):
         if self.request.method in SAFE_METHODS:
             return [AllowAny()]
+        if self.request.method in ("POST","PATCH","PUT") :
+            return [ChuSoHuuHoacQuanTri()]
         return [LaQuanTriVien()]
 
 
@@ -128,9 +130,8 @@ class TheMonAnViewSet(viewsets.ModelViewSet):
     def get_permissions(self):
         if self.request.method in SAFE_METHODS:
             return [AllowAny()]
-        # [MOI 2026-12-13] Thành viên đã đăng nhập được tạo thẻ mới
-        if self.request.method == "POST":
-            return [IsAuthenticated()]
+        if self.request.method in ("POST","PATCH","PUT") :
+            return [ChuSoHuuHoacQuanTri()]
         return [LaQuanTriVien()]
 
 
@@ -195,7 +196,7 @@ class BaiReviewViewSet(viewsets.ModelViewSet):
         serializer.save(nguoi_dung=self.request.user)
 
     @action(
-        detail=True, #False thì không cần pk
+        detail=True, #False thì không cần truyen pk trên URL POST method
         methods=["post"],
         permission_classes=[LaQuanTriVien],
         #Action cho phép truyền các thuộc tính của API views ở đây là permission nếu

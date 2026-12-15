@@ -386,16 +386,6 @@ class BaiReviewSerializer(serializers.ModelSerializer):
 
         return super().create(validated_data)
 
-    @transaction.atomic
-    def update(self, instance, validated_data):
-        """[MOI] Khi sửa bài, cũng có thể tạo nhà hàng mới để thay thế."""
-        nha_hang_moi = validated_data.pop("nha_hang_moi", None)
-
-        if nha_hang_moi:
-            validated_data["nha_hang"] = NhaHang.objects.create(**nha_hang_moi)
-
-        return super().update(instance, validated_data)
-
 
 # ===========================================================================
 # BÌNH LUẬN
@@ -424,10 +414,13 @@ class BinhLuanSerializer(serializers.ModelSerializer):
 # CÁC BẢNG NỐI
 # ===========================================================================
 class LuotThichSerializer(serializers.ModelSerializer):
+    nguoi_dung = serializers.PrimaryKeyRelatedField(read_only=True)
+
     class Meta:
         model = LuotThich
         fields = ["id", "nguoi_dung", "bai_review", "ngay_tao"]
         read_only_fields = ["id","nguoi_dung" , "ngay_tao"]
+        validators = []
 
 
 class QuanYeuThichSerializer(serializers.ModelSerializer):
