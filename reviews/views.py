@@ -340,7 +340,7 @@ class BinhLuanViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         queryset = super().get_queryset()
 
-        # Khách không thấy bình luận của bài chưa đăng
+        # Khách không thấy bình luận của bài ở trạng thái khác đã đăng
         if not self.request.user.is_authenticated:
             queryset = queryset.filter(bai_review__trang_thai="da_dang")
 
@@ -351,6 +351,14 @@ class BinhLuanViewSet(viewsets.ModelViewSet):
         return queryset
 
     def perform_create(self, serializer):
+        bai = serializer.validated_data["bai_review"]
+        if (
+            bai.trang_thai != BaiReview.TrangThai.DA_DANG
+            and not la_quan_tri(self.request.user)
+            and bai.nguoi_dung_id != self.request.user.id
+        ):
+            raise PermissionDenied("Chỉ được bình luận bài đã đăng.")
+
         serializer.save(nguoi_dung=self.request.user)
 
 
@@ -365,6 +373,20 @@ class LuotThichViewSet(viewsets.ModelViewSet):
     permission_classes = [ChuSoHuuHoacQuanTri]
 
     def perform_create(self, serializer):
+        bai = serializer.validated_data["bai_review"]
+
+        if (
+            bai.trang_thai != BaiReview.TrangThai.DA_DANG
+            and not la_quan_tri(self.request.user)
+            and bai.nguoi_dung_id != self.request.user.id
+        ):
+            raise PermissionDenied("Chỉ được thích bài đã đăng.")
+
+        if LuotThich.objects.filter(
+            nguoi_dung=self.request.user, bai_review=bai
+        ).exists():
+            raise ValidationError({"chi_tiet": "Bạn đã thích bài này rồi."})
+
         serializer.save(nguoi_dung=self.request.user)
 
 
@@ -398,6 +420,21 @@ class TheoDoiViewSet(viewsets.ModelViewSet):
     permission_classes = [ChuSoHuuHoacQuanTri]
 
     def perform_create(self, serializer):
+        nguoi_duoc_theo_doi = serializer.validated_data["nguoi_duoc_theo_doi"]
+
+        if nguoi_duoc_theo_doi == self.request.user:
+            raise ValidationError(
+                {"chi_tiet": "Bạn không thể tự theo dõi chính mình."}
+            )
+
+        if TheoDoi.objects.filter(
+            nguoi_theo_doi=self.request.user,
+            nguoi_duoc_theo_doi=nguoi_duoc_theo_doi,
+        ).exists():
+            raise ValidationError(
+                {"chi_tiet": "Bạn đã theo dõi người dùng này rồi."}
+            )
+
         serializer.save(nguoi_theo_doi=self.request.user)
 
 
@@ -539,9 +576,8 @@ class DangXuatView(APIView):
 
         return Response({"thong_bao": "Đăng xuất thành công."})
 
-
-#Kiem tra token con hieu luc khong?
 class HoSoView(APIView):
+    '''HỒ sơ người dùng'''
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
