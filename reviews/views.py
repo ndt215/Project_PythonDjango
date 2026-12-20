@@ -69,6 +69,26 @@ from .serializers import (
 
 
 # ===========================================================================
+# HÀM DÙNG CHUNG: LỌC DỮ LIỆU LIÊN QUAN ĐẾN BÀI REVIEW
+# [MOI 2026-12-20]
+# - Admin: thấy tất cả.
+# - Khách: chỉ dữ liệu của bài đã đăng (da_dang).
+# - Thành viên: bài đã đăng + bài của chính mình (kể cả chờ duyệt/ẩn).
+# ===========================================================================
+def loc_theo_bai_review(queryset, user):
+    if not user.is_authenticated:
+        return queryset.filter(bai_review__trang_thai="da_dang")
+
+    if la_quan_tri(user):
+        return queryset
+
+    return queryset.filter(
+        Q(bai_review__trang_thai="da_dang")
+        | Q(bai_review__nguoi_dung=user)
+    )
+
+
+# ===========================================================================
 # NGƯỜI DÙNG
 # ===========================================================================
 class NguoiDungViewSet(viewsets.ModelViewSet):
@@ -251,8 +271,11 @@ class ChamDiemViewSet(viewsets.ModelViewSet):
     permission_classes = [ChuSoHuuHoacQuanTri]
 
     def get_queryset(self):
-        """Lọc theo bài review: /api/cham-diem/?bai_review=1"""
-        queryset = super().get_queryset() # Tương đương với SELECT * FROM cham_diem
+        """Lọc theo quyền xem bài review rồi theo ?bai_review="""
+        queryset = super().get_queryset()
+        # [SUA 2026-12-20] Chỉ thấy điểm của bài được phép xem
+        queryset = loc_theo_bai_review(queryset, self.request.user)
+
         bai_review_id = self.request.query_params.get("bai_review")# Lấy value từ key=bai_review sau ?
 
         if bai_review_id: #chỉ khi người dùng truyền tham số trên đường dẫn thì bai_rv_id có giá trị
@@ -297,12 +320,10 @@ class HinhAnhViewSet(viewsets.ModelViewSet):
     permission_classes = [ChuSoHuuHoacQuanTri]
 
     def get_queryset(self):
-        """Lọc ảnh theo bài review: /api/hinh-anh/?bai_review=1"""
+        """Lọc ảnh theo quyền xem bài review và ?bai_review="""
         queryset = super().get_queryset()
-
-        # Khách không thấy ảnh của bài chưa đăng
-        if not self.request.user.is_authenticated:
-            queryset = queryset.filter(bai_review__trang_thai="da_dang")
+        # [SUA 2026-12-20] Khách + thành viên khác không thấy ảnh bài chờ duyệt/ẩn
+        queryset = loc_theo_bai_review(queryset, self.request.user)
 
         bai_review_id = self.request.query_params.get("bai_review")
 
@@ -339,10 +360,8 @@ class BinhLuanViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         queryset = super().get_queryset()
-
-        # Khách không thấy bình luận của bài ở trạng thái khác đã đăng
-        if not self.request.user.is_authenticated:
-            queryset = queryset.filter(bai_review__trang_thai="da_dang")
+        # [SUA 2026-12-20] Lọc theo quyền xem bài review (không chỉ khách)
+        queryset = loc_theo_bai_review(queryset, self.request.user)
 
         bai_review_id = self.request.query_params.get("bai_review")
         if bai_review_id:
@@ -370,7 +389,32 @@ class LuotThichViewSet(viewsets.ModelViewSet):
 
     queryset = LuotThich.objects.select_related("nguoi_dung", "bai_review")
     serializer_class = LuotThichSerializer
-    permission_classes = [ChuSoHuuHoacQuanTri]
+    # [SUA 2026-12-20] Lượt thích là dữ liệu riêng tư: chỉ chủ hoặc admin xem
+    permission_classes = [IsAuthenticated, ChuSoHuuHoacQuanTri]
+
+    def get_queryset(self):
+        """
+        Admin thấy tất cả.
+        Thành viên thấy:
+        - lượt thích của chính mình;
+        - lượt thích trên bài review do chính mình đăng.
+        """
+        queryset = super().get_queryset()
+        user = self.request.user
+
+        if not user.is_authenticated:
+            return queryset.none()
+
+        if not la_quan_tri(user):
+            queryset = queryset.filter(
+                Q(nguoi_dung=user) | Q(bai_review__nguoi_dung=user)
+            )
+
+        bai_review_id = self.request.query_params.get("bai_review")
+        if bai_review_id:
+            queryset = queryset.filter(bai_review_id=bai_review_id)
+
+        return queryset
 
     def perform_create(self, serializer):
         bai = serializer.validated_data["bai_review"]
@@ -395,7 +439,21 @@ class QuanYeuThichViewSet(viewsets.ModelViewSet):
 
     queryset = QuanYeuThich.objects.select_related("nguoi_dung", "nha_hang")
     serializer_class = QuanYeuThichSerializer
-    permission_classes = [ChuSoHuuHoacQuanTri]
+    # [SUA 2026-12-20] Không công khai bookmark của người khác
+    permission_classes = [IsAuthenticated, ChuSoHuuHoacQuanTri]
+
+    def get_queryset(self):
+        """Admin thấy tất cả; thành viên chỉ thấy bookmark của mình."""
+        queryset = super().get_queryset()
+        user = self.request.user
+
+        if not user.is_authenticated:
+            return queryset.none()
+
+        if la_quan_tri(user):
+            return queryset
+
+        return queryset.filter(nguoi_dung=user)
 
     def perform_create(self, serializer):
         nha_hang = serializer.validated_data["nha_hang"]
@@ -417,7 +475,23 @@ class TheoDoiViewSet(viewsets.ModelViewSet):
         "nguoi_theo_doi", "nguoi_duoc_theo_doi"
     )
     serializer_class = TheoDoiSerializer
-    permission_classes = [ChuSoHuuHoacQuanTri]
+    # [SUA 2026-12-20] Không công khai quan hệ theo dõi của người khác
+    permission_classes = [IsAuthenticated, ChuSoHuuHoacQuanTri]
+
+    def get_queryset(self):
+        """Admin thấy tất cả; thành viên thấy quan hệ mình theo dõi hoặc được theo dõi."""
+        queryset = super().get_queryset()
+        user = self.request.user
+
+        if not user.is_authenticated:
+            return queryset.none()
+
+        if la_quan_tri(user):
+            return queryset
+
+        return queryset.filter(
+            Q(nguoi_theo_doi=user) | Q(nguoi_duoc_theo_doi=user)
+        )
 
     def perform_create(self, serializer):
         nguoi_duoc_theo_doi = serializer.validated_data["nguoi_duoc_theo_doi"]

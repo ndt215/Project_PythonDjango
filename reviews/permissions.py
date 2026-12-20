@@ -50,9 +50,13 @@ class ChuSoHuuHoacQuanTri(BasePermission):
         if chu_so_huu_id is None:
             chu_so_huu_id = getattr(obj, "nguoi_theo_doi_id", None)
 
-        # HinhAnh / ChamDiem: chủ sở hữu nằm ở bài review
-        if chu_so_huu_id is None and hasattr(obj, "bai_review"):
-            chu_so_huu_id = obj.bai_review.nguoi_dung_id
+        # HinhAnh / ChamDiem: chủ sở hữu nằm ở bài review.
+        # Chú ý: TheMonAn có quan hệ ngược tên bai_review (ManyRelatedManager),
+        # không phải FK tới BaiReview — phải kiểm tra kiểu trước khi đọc.
+        if chu_so_huu_id is None:
+            bai_review = getattr(obj, "bai_review", None)
+            if bai_review is not None and hasattr(bai_review, "nguoi_dung_id"):
+                chu_so_huu_id = bai_review.nguoi_dung_id
 
         return chu_so_huu_id == request.user.id
 

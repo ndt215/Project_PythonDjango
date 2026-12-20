@@ -541,7 +541,6 @@ class ChamDiemVaHinhAnhTests(TestCase):
     # THẺ MÓN ĂN
     # ------------------------------------------------------------------
     def test_the_mon_an_trung_ten_va_quyen(self):
-        # Thành viên tạo thẻ mới
         r = self.client_a.post(
             "/api/the-mon-an/",
             {"ten_the": "Món mới"},
@@ -597,3 +596,227 @@ class ChamDiemVaHinhAnhTests(TestCase):
         )
         self.assertEqual(r.status_code, 200, r.data)
         self.assertEqual(TheMonAn.objects.filter(ten_the__iexact="món mới").count(), 1)
+
+    # ------------------------------------------------------------------
+    # QUYỀN XEM DỮ LIỆU LIÊN QUAN ĐẾN BÀI REVIEW / BẢNG NỐI
+    # ------------------------------------------------------------------
+    def test_du_lieu_lien_quan_bai_chua_duyet_an_voi_nguoi_khac(self):
+        pending = BaiReview.objects.create(
+            nguoi_dung=self.a,
+            nha_hang=self.nha_hang,
+            tieu_de="Bài chờ duyệt có dữ liệu liên quan",
+            noi_dung="Nội dung",
+            trang_thai=BaiReview.TrangThai.CHO_DUYET,
+        )
+
+        # Tác giả tạo đủ dữ liệu liên quan trên bài chưa duyệt
+        r = self.client_a.post(
+            "/api/cham-diem/",
+            {
+                "bai_review": pending.id,
+                "vi_giac": 5, "khong_gian": 5,
+                "phuc_vu": 5, "gia_ca": 5,
+            },
+            format="json",
+        )
+        self.assertEqual(r.status_code, 201, r.data)
+        diem_id = r.data["id"]
+
+        r = self.client_a.post(
+            "/api/binh-luan/",
+            {"bai_review": pending.id, "noi_dung": "Bình luận chờ duyệt"},
+            format="json",
+        )
+        self.assertEqual(r.status_code, 201, r.data)
+        binh_luan_id = r.data["id"]
+
+        r = self.client_a.post(
+            "/api/hinh-anh/",
+            {"bai_review": pending.id, "hinh_anh": tao_anh_jpeg("pending.jpg")},
+            format="multipart",
+        )
+        self.assertEqual(r.status_code, 201, r.data)
+        anh_id = r.data["id"]
+
+        r = self.client_a.post(
+            "/api/luot-thich/",
+            {"bai_review": pending.id},
+            format="json",
+        )
+        self.assertEqual(r.status_code, 201, r.data)
+        thich_id = r.data["id"]
+
+        lien_quan = [
+            ("cham-diem", diem_id),
+            ("binh-luan", binh_luan_id),
+            ("hinh-anh", anh_id),
+        ]
+
+        def kiem_tra_quyen_xem():
+            # Bài review: khách/người khác không thấy
+            self.assertEqual(
+                self.client_khach.get(f"/api/bai-review/{pending.id}/").status_code,
+                404,
+            )
+            self.assertEqual(
+                self.client_b.get(f"/api/bai-review/{pending.id}/").status_code,
+                404,
+            )
+            self.assertEqual(
+                self.client_a.get(f"/api/bai-review/{pending.id}/").status_code,
+                200,
+            )
+            self.assertEqual(
+                self.client_admin.get(f"/api/bai-review/{pending.id}/").status_code,
+                200,
+            )
+
+            for endpoint, obj_id in lien_quan:
+                # Danh sách lọc theo bài: khách/thành viên khác rỗng
+                for client in (self.client_khach, self.client_b):
+                    r = client.get(f"/api/{endpoint}/?bai_review={pending.id}")
+                    self.assertEqual(r.status_code, 200, r.data)
+                    self.assertEqual(r.data["count"], 0, (endpoint, client, r.data))
+
+                # Danh sách: tác giả và admin thấy
+                for client in (self.client_a, self.client_admin):
+                    r = client.get(f"/api/{endpoint}/?bai_review={pending.id}")
+                    self.assertEqual(r.status_code, 200, r.data)
+                    self.assertEqual(r.data["count"], 1, (endpoint, client, r.data))
+
+                # Chi tiết: khách/thành viên khác 404
+                for client in (self.client_khach, self.client_b):
+                    self.assertEqual(
+                        client.get(f"/api/{endpoint}/{obj_id}/").status_code,
+                        404,
+                    )
+                self.assertEqual(
+                    self.client_a.get(f"/api/{endpoint}/{obj_id}/").status_code,
+                    200,
+                )
+                self.assertEqual(
+                    self.client_admin.get(f"/api/{endpoint}/{obj_id}/").status_code,
+                    200,
+                )
+
+        kiem_tra_quyen_xem()
+
+        # Admin ẩn bài -> vẫn chỉ tác giả/admin thấy dữ liệu liên quan
+        r = self.client_admin.patch(
+            f"/api/bai-review/{pending.id}/trang-thai/",
+            {"trang_thai": "an"},
+            format="json",
+        )
+        self.assertEqual(r.status_code, 200, r.data)
+        kiem_tra_quyen_xem()
+
+    def test_bang_noi_quan_yeu_thich_va_theo_doi_rieng_tu(self):
+        r = self.client_a.post(
+            "/api/quan-yeu-thich/",
+            {"nha_hang": self.nha_hang.id},
+            format="json",
+        )
+        self.assertEqual(r.status_code, 201, r.data)
+        yeu_thich_id = r.data["id"]
+
+        r = self.client_a.post(
+            "/api/theo-doi/",
+            {"nguoi_duoc_theo_doi": self.admin.id},
+            format="json",
+        )
+        self.assertEqual(r.status_code, 201, r.data)
+        theo_doi_id = r.data["id"]
+
+        for endpoint in ("quan-yeu-thich", "theo-doi"):
+            # Khách phải đăng nhập mới xem được bảng nối
+            self.assertEqual(
+                self.client_khach.get(f"/api/{endpoint}/").status_code, 401
+            )
+
+            # Thành viên B không thấy dữ liệu của A
+            r = self.client_b.get(f"/api/{endpoint}/")
+            self.assertEqual(r.status_code, 200, r.data)
+            self.assertEqual(r.data["count"], 0, r.data)
+
+            # A thấy dữ liệu của mình
+            r = self.client_a.get(f"/api/{endpoint}/")
+            self.assertEqual(r.status_code, 200, r.data)
+            self.assertEqual(r.data["count"], 1, r.data)
+
+            # Admin thấy tất cả
+            r = self.client_admin.get(f"/api/{endpoint}/")
+            self.assertEqual(r.status_code, 200, r.data)
+            self.assertEqual(r.data["count"], 1, r.data)
+
+        self.assertEqual(
+            self.client_b.get(f"/api/quan-yeu-thich/{yeu_thich_id}/").status_code,
+            404,
+        )
+        self.assertEqual(
+            self.client_b.get(f"/api/theo-doi/{theo_doi_id}/").status_code,
+            404,
+        )
+        self.assertEqual(
+            self.client_a.get(f"/api/quan-yeu-thich/{yeu_thich_id}/").status_code,
+            200,
+        )
+        self.assertEqual(
+            self.client_a.get(f"/api/theo-doi/{theo_doi_id}/").status_code,
+            200,
+        )
+
+    def test_luot_thich_rieng_tu(self):
+        """Tác giả bài review + người thích + admin được xem; người khác thì không."""
+        r = self.client_b.post(
+            "/api/luot-thich/",
+            {"bai_review": self.bai.id},
+            format="json",
+        )
+        self.assertEqual(r.status_code, 201, r.data)
+        thich_id = r.data["id"]
+
+        # Khách phải đăng nhập
+        self.assertEqual(
+            self.client_khach.get("/api/luot-thich/").status_code, 401
+        )
+
+        # Tác giả bài review thấy lượt thích trên bài của mình
+        r = self.client_a.get("/api/luot-thich/")
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual(r.data["count"], 1, r.data)
+        self.assertEqual(
+            self.client_a.get(f"/api/luot-thich/{thich_id}/").status_code, 200
+        )
+
+        # Thành viên C không liên quan không thấy
+        c = NguoiDung.objects.create_user(
+            username="member_c",
+            email="c@example.com",
+            password="matkhau123",
+        )
+        client_c = APIClient()
+        client_c.force_authenticate(c)
+
+        r = client_c.get("/api/luot-thich/")
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual(r.data["count"], 0, r.data)
+        self.assertEqual(
+            client_c.get(f"/api/luot-thich/{thich_id}/").status_code, 404
+        )
+
+        # Người thích thấy lượt thích của mình
+        r = self.client_b.get("/api/luot-thich/")
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual(r.data["count"], 1, r.data)
+        self.assertEqual(
+            self.client_b.get(f"/api/luot-thich/{thich_id}/").status_code, 200
+        )
+
+        # Admin thấy tất cả
+        r = self.client_admin.get("/api/luot-thich/")
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual(r.data["count"], 1, r.data)
+        self.assertEqual(
+            self.client_admin.get(f"/api/luot-thich/{thich_id}/").status_code,
+            200,
+        )

@@ -58,9 +58,9 @@
 | 9 | `/api/cham-diem/` | Chấm điểm bài review | Thành viên tạo; người chấm/admin sửa/xóa |
 | 10 | `/api/hinh-anh/` | Ảnh bài review | Tác giả bài/admin upload |
 | 11 | `/api/binh-luan/` | Bình luận | Thành viên tạo; chủ bình luận/admin sửa/xóa |
-| 12 | `/api/luot-thich/` | Lượt thích bài review | Thành viên; dữ liệu của mình |
-| 13 | `/api/quan-yeu-thich/` | Quán yêu thích | Thành viên; dữ liệu của mình |
-| 14 | `/api/theo-doi/` | Theo dõi người dùng | Thành viên; dữ liệu của mình |
+| 12 | `/api/luot-thich/` | Lượt thích bài review | Chủ lượt thích, tác giả bài review hoặc admin được xem |
+| 13 | `/api/quan-yeu-thich/` | Quán yêu thích | Chỉ chủ bookmark hoặc admin được xem |
+| 14 | `/api/theo-doi/` | Theo dõi người dùng | Chỉ người liên quan hoặc admin được xem |
 | 15 | `/api/bao-cao/` | Báo cáo vi phạm | Thành viên gửi; admin xử lý |
 | 16 | `/api/tong-quan/` | Thống kê số bản ghi | Admin |
 
@@ -307,13 +307,26 @@ diem_cua_toi
 hinh_anh
 ```
 
+#### Quy tắc xem dữ liệu liên quan (chấm điểm, bình luận, ảnh)
+
+Áp dụng cho `/api/cham-diem/`, `/api/binh-luan/`, `/api/hinh-anh/`:
+
+| Người gọi | Dữ liệu thấy |
+| --- | --- |
+| Khách | Chỉ dữ liệu của bài `da_dang` |
+| Thành viên khác | Chỉ dữ liệu của bài `da_dang` |
+| Người đăng bài | Dữ liệu của bài `da_dang` + bài của chính mình (kể cả `cho_duyet`, `an`) |
+| Admin | Tất cả |
+
+- Danh sách lọc theo `?bai_review=` vẫn áp dụng quy tắc trên; dữ liệu của bài không được phép xem trả về danh sách rỗng, chi tiết trả `404`.
+
 ---
 
 ### 3.6. Chấm điểm — `/api/cham-diem/`
 
 | Method | Quyền |
 | --- | --- |
-| GET | Công khai |
+| GET | Theo quyền xem bài review (xem quy tắc ở 3.5) |
 | POST | Thành viên đã đăng nhập |
 | PUT / PATCH / DELETE | Người chấm hoặc admin |
 
@@ -342,7 +355,7 @@ Bộ lọc: `?bai_review=1`.
 
 | Method | Quyền |
 | --- | --- |
-| GET | Công khai (chỉ ảnh của bài đã đăng) |
+| GET | Theo quyền xem bài review (xem quy tắc ở 3.5) |
 | POST | Tác giả bài review hoặc admin |
 | PUT / PATCH / DELETE | Người tải ảnh hoặc admin |
 
@@ -366,7 +379,7 @@ thu_tu: 0
 
 | Method | Quyền |
 | --- | --- |
-| GET | Công khai (bài đã đăng) |
+| GET | Theo quyền xem bài review (xem quy tắc ở 3.5) |
 | POST | Thành viên đã đăng nhập |
 | PUT / PATCH / DELETE | Chủ bình luận hoặc admin |
 
@@ -388,12 +401,16 @@ Body:
 
 | Method | Quyền |
 | --- | --- |
-| GET | Công khai |
+| GET | Chủ lượt thích, tác giả bài review hoặc admin (khách `401`) |
 | POST | Thành viên đã đăng nhập |
 | PUT / PATCH / DELETE | Chủ lượt thích hoặc admin |
 
 - Mỗi người chỉ thích một bài một lần.
 - Server tự gán `nguoi_dung`.
+- Thành viên thấy lượt thích của chính mình **và** lượt thích trên bài review do mình đăng.
+- Thành viên không thấy lượt thích của người khác trên bài của người khác.
+- Admin thấy tất cả.
+- Bộ lọc: `?bai_review=1`.
 
 Body:
 
@@ -409,11 +426,12 @@ Body:
 
 | Method | Quyền |
 | --- | --- |
-| GET | Công khai |
+| GET | Chỉ chủ bookmark hoặc admin (khách `401`) |
 | POST | Thành viên đã đăng nhập |
 | PUT / PATCH / DELETE | Chủ bookmark hoặc admin |
 
 - Mỗi người chỉ lưu một quán một lần.
+- Thành viên chỉ thấy danh sách bookmark của chính mình trong `GET`.
 
 Body:
 
@@ -429,12 +447,13 @@ Body:
 
 | Method | Quyền |
 | --- | --- |
-| GET | Công khai |
+| GET | Chỉ người theo dõi/được theo dõi hoặc admin (khách `401`) |
 | POST | Thành viên đã đăng nhập |
 | PUT / PATCH / DELETE | Chủ quan hệ hoặc admin |
 
 - Không tự theo dõi chính mình.
 - Mỗi cặp người dùng chỉ một bản ghi.
+- Thành viên thấy quan hệ mà mình là người theo dõi hoặc người được theo dõi.
 
 Body:
 
