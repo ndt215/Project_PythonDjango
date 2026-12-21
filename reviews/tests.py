@@ -259,6 +259,17 @@ class ChamDiemVaHinhAnhTests(TestCase):
         self.assertEqual(bai.nha_hang.ten_quan, "Quán Mới Toanh")
         self.assertEqual(bai.nguoi_dung_id, self.a.id)
         self.assertEqual(bai.trang_thai, BaiReview.TrangThai.CHO_DUYET)
+        # [MOI 2026-12-21] Quán tạo kèm bài thuộc về người viết bài.
+        self.assertEqual(bai.nha_hang.nguoi_dung_id, self.a.id)
+
+        # Người tạo quán qua bài review được sửa quán đó.
+        r = self.client_a.patch(
+            f"/api/nha-hang/{bai.nha_hang_id}/",
+            {"so_dien_thoai": "0900000000"},
+            format="json",
+        )
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual(r.data["nguoi_dung"], self.a.id)
 
     def test_tao_bai_voi_nha_hang_co_san(self):
         r = self.client_a.post(
@@ -329,6 +340,84 @@ class ChamDiemVaHinhAnhTests(TestCase):
         )
         self.assertEqual(r.status_code, 400, r.data)
         self.assertEqual(NhaHang.objects.filter(ten_quan__iexact="quán test").count(), 1)
+
+    def test_nha_hang_chi_nguoi_dang_duoc_sua_xoa_la_admin(self):
+        """Người đăng quán (hoặc admin) được sửa; chỉ admin được xóa."""
+        # Quán cũ chưa có chủ (tạo trước khi thêm field) -> thành viên không sửa được.
+        r = self.client_a.patch(
+            f"/api/nha-hang/{self.nha_hang.id}/",
+            {"quan_huyen": "Quận 5"},
+            format="json",
+        )
+        self.assertEqual(r.status_code, 403, r.data)
+
+        r = self.client_admin.patch(
+            f"/api/nha-hang/{self.nha_hang.id}/",
+            {"quan_huyen": "Quận 5"},
+            format="json",
+        )
+        self.assertEqual(r.status_code, 200, r.data)
+
+        # A đăng quán, cố gửi kèm nguoi_dung của B để mạo danh chủ quán.
+        r = self.client_a.post(
+            "/api/nha-hang/",
+            {
+                "ten_quan": "Quán Do A Đăng",
+                "dia_chi": "10 Hai Bà Trưng",
+                "quan_huyen": "Quận 1",
+                "thanh_pho": "TP. Hồ Chí Minh",
+                "nguoi_dung": self.b.id,
+            },
+            format="json",
+        )
+        self.assertEqual(r.status_code, 201, r.data)
+        nha_hang_id = r.data["id"]
+        self.assertEqual(r.data["nguoi_dung"], self.a.id)
+        self.assertEqual(NhaHang.objects.get(pk=nha_hang_id).nguoi_dung_id, self.a.id)
+
+        # Khách không xem/sửa được.
+        r = self.client_khach.patch(
+            f"/api/nha-hang/{nha_hang_id}/",
+            {"ten_quan": "Khách sửa trộm"},
+            format="json",
+        )
+        self.assertIn(r.status_code, (401, 403), r.data)
+
+        # B (không phải người đăng) không được sửa.
+        r = self.client_b.patch(
+            f"/api/nha-hang/{nha_hang_id}/",
+            {"ten_quan": "B sửa trộm"},
+            format="json",
+        )
+        self.assertEqual(r.status_code, 403, r.data)
+
+        # A sửa được, và không thể chuyển quyền sở hữu cho B.
+        r = self.client_a.patch(
+            f"/api/nha-hang/{nha_hang_id}/",
+            {"so_dien_thoai": "0912345678", "nguoi_dung": self.b.id},
+            format="json",
+        )
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual(r.data["so_dien_thoai"], "0912345678")
+        self.assertEqual(r.data["nguoi_dung"], self.a.id)
+        self.assertEqual(NhaHang.objects.get(pk=nha_hang_id).nguoi_dung_id, self.a.id)
+
+        # A vẫn không được xóa quán (chỉ admin được xóa).
+        r = self.client_a.delete(f"/api/nha-hang/{nha_hang_id}/")
+        self.assertEqual(r.status_code, 403, r.data)
+        self.assertTrue(NhaHang.objects.filter(pk=nha_hang_id).exists())
+
+        # Admin sửa và xóa được.
+        r = self.client_admin.patch(
+            f"/api/nha-hang/{nha_hang_id}/",
+            {"quan_huyen": "Quận 3"},
+            format="json",
+        )
+        self.assertEqual(r.status_code, 200, r.data)
+
+        r = self.client_admin.delete(f"/api/nha-hang/{nha_hang_id}/")
+        self.assertEqual(r.status_code, 204, r.data)
+        self.assertFalse(NhaHang.objects.filter(pk=nha_hang_id).exists())
 
     def test_chi_sua_xoa_bai_da_duyet(self):
         """Chủ bài chỉ được sửa/xóa khi bài đã ở trạng thái đã đăng."""
@@ -543,11 +632,14 @@ class ChamDiemVaHinhAnhTests(TestCase):
     def test_the_mon_an_trung_ten_va_quyen(self):
         r = self.client_a.post(
             "/api/the-mon-an/",
-            {"ten_the": "Món mới"},
+            # Cố gửi kèm nguoi_dung của B để mạo danh người tạo thẻ.
+            {"ten_the": "Món mới", "nguoi_dung": self.b.id},
             format="json",
         )
         self.assertEqual(r.status_code, 201, r.data)
         the_id = r.data["id"]
+        self.assertEqual(r.data["nguoi_dung"], self.a.id)
+        self.assertEqual(TheMonAn.objects.get(pk=the_id).nguoi_dung_id, self.a.id)
 
         # Trùng tên, chỉ khác khoảng trắng/hoa thường
         r = self.client_a.post(
@@ -580,22 +672,42 @@ class ChamDiemVaHinhAnhTests(TestCase):
         )
         self.assertIn(r.status_code, (401, 403), r.data)
 
-        # Thành viên không được sửa/xóa thẻ
-        r = self.client_a.patch(
+        # Thành viên khác (B) không được sửa thẻ của A
+        r = self.client_b.patch(
             f"/api/the-mon-an/{the_id}/",
-            {"ten_the": "Đổi tên"},
+            {"ten_the": "B đổi tên trộm"},
             format="json",
         )
         self.assertEqual(r.status_code, 403, r.data)
 
-        # Admin sửa được
-        r = self.client_admin.patch(
+        # Người tạo thẻ sửa được, nhưng không chuyển được quyền sở hữu.
+        r = self.client_a.patch(
             f"/api/the-mon-an/{the_id}/",
-            {"ten_the": "Món mới"},
+            {"ten_the": "Món mới", "nguoi_dung": self.b.id},
             format="json",
         )
         self.assertEqual(r.status_code, 200, r.data)
-        self.assertEqual(TheMonAn.objects.filter(ten_the__iexact="món mới").count(), 1)
+        self.assertEqual(r.data["nguoi_dung"], self.a.id)
+        self.assertEqual(TheMonAn.objects.get(pk=the_id).nguoi_dung_id, self.a.id)
+
+        # Người tạo thẻ vẫn không được xóa thẻ (chỉ admin được xóa).
+        r = self.client_a.delete(f"/api/the-mon-an/{the_id}/")
+        self.assertEqual(r.status_code, 403, r.data)
+        self.assertTrue(TheMonAn.objects.filter(pk=the_id).exists())
+
+        # Admin sửa được
+        r = self.client_admin.patch(
+            f"/api/the-mon-an/{the_id}/",
+            {"ten_the": "Món admin sửa"},
+            format="json",
+        )
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual(TheMonAn.objects.get(pk=the_id).ten_the, "Món admin sửa")
+
+        # Admin xóa được
+        r = self.client_admin.delete(f"/api/the-mon-an/{the_id}/")
+        self.assertEqual(r.status_code, 204, r.data)
+        self.assertFalse(TheMonAn.objects.filter(pk=the_id).exists())
 
     # ------------------------------------------------------------------
     # QUYỀN XEM DỮ LIỆU LIÊN QUAN ĐẾN BÀI REVIEW / BẢNG NỐI

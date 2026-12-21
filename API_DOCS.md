@@ -52,8 +52,8 @@
 | 3 | `/api/dang-xuat/` | Đăng xuất | Đã đăng nhập |
 | 4 | `/api/ho-so/` | Xem hồ sơ cá nhân | Đã đăng nhập |
 | 5 | `/api/nguoi-dung/` | Quản lý người dùng | Admin |
-| 6 | `/api/nha-hang/` | Quản lý nhà hàng | Admin |
-| 7 | `/api/the-mon-an/` | Quản lý thẻ món ăn | Thành viên tạo; admin sửa/xóa |
+| 6 | `/api/nha-hang/` | Quản lý nhà hàng | Thành viên tạo; người đăng/admin sửa; admin xóa |
+| 7 | `/api/the-mon-an/` | Quản lý thẻ món ăn | Thành viên tạo; người tạo/admin sửa; admin xóa |
 | 8 | `/api/bai-review/` | Bài review | Thành viên tạo; chủ bài sửa/xóa khi đã duyệt; admin mọi trạng thái |
 | 9 | `/api/cham-diem/` | Chấm điểm bài review | Thành viên tạo; người chấm/admin sửa/xóa |
 | 10 | `/api/hinh-anh/` | Ảnh bài review | Tác giả bài/admin upload |
@@ -140,9 +140,14 @@ Bộ lọc:
 | Method | Quyền |
 | --- | --- |
 | GET | Công khai |
-| POST / PUT / PATCH / DELETE | Admin |
+| POST | Thành viên đã đăng nhập |
+| PUT / PATCH | Người đăng quán hoặc admin |
+| DELETE | Admin |
 
 - Thành viên có thể tạo nhà hàng mới **kèm bài review** qua `nha_hang_moi` (không cần gọi trực tiếp API nhà hàng).
+- Server tự gán `nguoi_dung` (người đăng) khi tạo quán, kể cả khi tạo qua `nha_hang_moi`; field này read-only, client không gửi/không đổi được.
+- Người đăng quán được sửa quán của mình; admin sửa được tất cả. Quán cũ chưa có `nguoi_dung` (NULL) chỉ admin sửa được. Chỉ admin được xóa.
+- Quản trị viên (superuser, staff hoặc `vai_tro = "quan_tri_vien"`) có toàn quyền: tạo, sửa, xóa mọi nhà hàng, kể cả nhà hàng của người khác.
 - Kiểm tra: tên quán không trùng (không phân biệt hoa/thường), `gia_den >= gia_tu`.
 - Slug tự sinh duy nhất.
 
@@ -179,10 +184,13 @@ Body mẫu:
 | --- | --- |
 | GET | Công khai |
 | POST | Thành viên đã đăng nhập |
-| PUT / PATCH / DELETE | Admin |
+| PUT / PATCH | Người tạo thẻ hoặc admin |
+| DELETE | Admin |
 
 - Chặn trùng tên thẻ (không phân biệt hoa/thường, bỏ khoảng trắng).
 - Slug tự sinh.
+- Server tự gán `nguoi_dung` (người tạo) khi tạo thẻ; field này read-only. Người tạo thẻ được sửa thẻ của mình, admin sửa được tất cả; chỉ admin được xóa. Thẻ cũ chưa có `nguoi_dung` (NULL) chỉ admin sửa được.
+- Quản trị viên (superuser, staff hoặc `vai_tro = "quan_tri_vien"`) có toàn quyền: tạo, sửa, xóa mọi thẻ, kể cả thẻ của người khác.
 
 Body:
 
@@ -637,11 +645,16 @@ Bộ lọc admin: `?trang_thai=cho_xu_ly|dang_xu_ly|da_xu_ly|tu_choi`.
 
 ### Nhà hàng / thẻ
 - [ ] Khách `GET` danh sách → `200`.
-- [ ] Thành viên `POST` nhà hàng → `403`.
+- [ ] Thành viên `POST` nhà hàng → `201`, `nguoi_dung` là người gửi.
 - [ ] Admin `POST` nhà hàng → `201`.
 - [ ] Tạo trùng tên nhà hàng → `400`.
+- [ ] Người đăng `PATCH` nhà hàng của mình → `200`.
+- [ ] Thành viên khác `PATCH` nhà hàng đó → `403`.
+- [ ] Người đăng `DELETE` nhà hàng của mình → `403`; admin `DELETE` → `204`.
 - [ ] Thành viên `POST` thẻ → `201`.
 - [ ] Tạo trùng tên thẻ → `400`.
+- [ ] Người tạo `PATCH` thẻ của mình → `200`; thành viên khác `PATCH` → `403`.
+- [ ] Người tạo `DELETE` thẻ của mình → `403`; admin `DELETE` → `204`.
 
 ### Bài review
 - [ ] Khách chỉ thấy bài `da_dang`.

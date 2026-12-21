@@ -127,6 +127,10 @@ class NhaHangViewSet(viewsets.ModelViewSet):
 
         return queryset
 
+    def perform_create(self, serializer):
+        # [MOI 2026-12-21] Lưu người đăng để chỉ họ (hoặc admin) được sửa quán.
+        serializer.save(nguoi_dung=self.request.user)
+
     def get_permissions(self):
         if self.request.method in SAFE_METHODS:
             return [AllowAny()]
@@ -146,6 +150,10 @@ class TheMonAnViewSet(viewsets.ModelViewSet):
     serializer_class = TheMonAnSerializer
     filter_backends = [filters.SearchFilter]
     search_fields = ["ten_the"]
+
+    def perform_create(self, serializer):
+        # [MOI 2026-12-21] Lưu người tạo để chỉ họ (hoặc admin) được sửa thẻ.
+        serializer.save(nguoi_dung=self.request.user)
 
     def get_permissions(self):
         if self.request.method in SAFE_METHODS:

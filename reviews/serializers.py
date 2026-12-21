@@ -97,6 +97,7 @@ class NhaHangSerializer(serializers.ModelSerializer):
         model = NhaHang
         fields = [
             "id",
+            "nguoi_dung",
             "ten_quan",
             "slug",
             "dia_chi",
@@ -113,7 +114,8 @@ class NhaHangSerializer(serializers.ModelSerializer):
             "ngay_tao",
             "ngay_cap_nhat",
         ]
-        read_only_fields = ["id", "slug", "ngay_tao", "ngay_cap_nhat"]
+        # [MOI 2026-12-21] Người đăng do server gán, client không được tự đổi.
+        read_only_fields = ["id", "nguoi_dung", "slug", "ngay_tao", "ngay_cap_nhat"]
 
     def validate_ten_quan(self, value):
         """[MOI 2026-11-27] Chặn trùng tên nhà hàng (không phân biệt hoa/thường)."""
@@ -162,8 +164,9 @@ class TheMonAnSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = TheMonAn
-        fields = ["id", "ten_the", "slug", "so_bai_review", "ngay_tao"]
-        read_only_fields = ["id", "slug", "ngay_tao"]
+        fields = ["id", "nguoi_dung", "ten_the", "slug", "so_bai_review", "ngay_tao"]
+        # [MOI 2026-12-21] Người tạo thẻ do server gán, client không được tự đổi.
+        read_only_fields = ["id", "nguoi_dung", "slug", "ngay_tao"]
 
     def validate_ten_the(self, value):
         """[MOI 2026-12-13] Chặn trùng tên thẻ (không phân biệt hoa/thường)."""
@@ -382,6 +385,11 @@ class BaiReviewSerializer(serializers.ModelSerializer):
         nha_hang_moi = validated_data.pop("nha_hang_moi", None)
 
         if nha_hang_moi:
+            # [MOI 2026-12-21] Quán tạo kèm bài review thuộc về người viết bài.
+            request = self.context.get("request")
+            nguoi_dung = getattr(request, "user", None)
+            if nguoi_dung is not None and nguoi_dung.is_authenticated:
+                nha_hang_moi["nguoi_dung"] = nguoi_dung
             validated_data["nha_hang"] = NhaHang.objects.create(**nha_hang_moi)
 
         return super().create(validated_data)
