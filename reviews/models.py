@@ -133,13 +133,11 @@ class NhaHang(models.Model):
     ngay_tao = models.DateTimeField("Ngày tạo", auto_now_add=True)
     ngay_cap_nhat = models.DateTimeField("Ngày cập nhật", auto_now=True)
     # [MOI 2026-12-21] Ghi nhận người đăng quán để phân quyền sửa.
-    # Để null cho các quán đã có trong DB trước khi thêm field này
-    # (quán cũ không có chủ -> chỉ admin sửa được).
+    # PROTECT: quán là dữ liệu dùng chung, không tự xóa quán/review của
+    # người khác khi tài khoản người đăng bị xóa.
     nguoi_dung = models.ForeignKey(
         settings.AUTH_USER_MODEL,
-        on_delete=models.SET_NULL,
-        null=True,
-        blank=True,
+        on_delete=models.PROTECT,
         related_name="nha_hang_da_dang",
         verbose_name="Người đăng",
     )
@@ -181,12 +179,11 @@ class TheMonAn(models.Model):
         help_text="Bỏ trống để hệ thống tự tạo từ tên thẻ.",
     )
     ngay_tao = models.DateTimeField("Ngày tạo", auto_now_add=True)
-    # [MOI 2026-12-21] Người tạo thẻ; null với thẻ cũ (chỉ admin sửa được).
+    # [MOI 2026-12-21] Người tạo thẻ. PROTECT: thẻ được nhiều bài review
+    # dùng chung nên không tự xóa theo tài khoản người tạo.
     nguoi_dung = models.ForeignKey(
         settings.AUTH_USER_MODEL,
-        on_delete=models.SET_NULL,
-        null=True,
-        blank=True,
+        on_delete=models.PROTECT,
         related_name="the_mon_an_da_tao",
         verbose_name="Người tạo",
     )
@@ -292,9 +289,7 @@ class ChamDiem(models.Model):
         on_delete=models.CASCADE,
         related_name="cham_diem",
         verbose_name="Người chấm",
-        null=True,
-        blank=True,
-        help_text="Tạm cho phép null để giữ dữ liệu cũ; API luôn tự gán.",
+        help_text="API luôn tự gán người chấm khi tạo.",
     )
     vi_giac = models.FloatField(
         "Vị giác",
@@ -388,9 +383,7 @@ class HinhAnh(models.Model):
         on_delete=models.CASCADE,
         related_name="hinh_anh",
         verbose_name="Người tải ảnh",
-        null=True,
-        blank=True,
-        help_text="Tạm cho phép null để giữ dữ liệu cũ; API luôn tự gán.",
+        help_text="API luôn tự gán người tải ảnh khi tạo.",
     )
     hinh_anh = models.ImageField(
         "Hình ảnh",

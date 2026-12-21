@@ -64,6 +64,7 @@ class ChamDiemVaHinhAnhTests(TestCase):
             dia_chi="1 Nguyễn Huệ",
             quan_huyen="Quận 1",
             thanh_pho="TP. Hồ Chí Minh",
+            nguoi_dung=self.a,
         )
         self.bai = BaiReview.objects.create(
             nguoi_dung=self.a,
@@ -343,13 +344,13 @@ class ChamDiemVaHinhAnhTests(TestCase):
 
     def test_nha_hang_chi_nguoi_dang_duoc_sua_xoa_la_admin(self):
         """Người đăng quán (hoặc admin) được sửa; chỉ admin được xóa."""
-        # Quán cũ chưa có chủ (tạo trước khi thêm field) -> thành viên không sửa được.
+        # A là người đăng self.nha_hang, nên A sửa được quán này.
         r = self.client_a.patch(
             f"/api/nha-hang/{self.nha_hang.id}/",
             {"quan_huyen": "Quận 5"},
             format="json",
         )
-        self.assertEqual(r.status_code, 403, r.data)
+        self.assertEqual(r.status_code, 200, r.data)
 
         r = self.client_admin.patch(
             f"/api/nha-hang/{self.nha_hang.id}/",
@@ -418,6 +419,37 @@ class ChamDiemVaHinhAnhTests(TestCase):
         r = self.client_admin.delete(f"/api/nha-hang/{nha_hang_id}/")
         self.assertEqual(r.status_code, 204, r.data)
         self.assertFalse(NhaHang.objects.filter(pk=nha_hang_id).exists())
+
+    def test_khong_xoa_duoc_nguoi_dung_con_so_huu_nha_hang_hoac_the(self):
+        """Nhà hàng/thẻ dùng chung nên PROTECT: xóa người sở hữu sẽ bị chặn."""
+        # A đang sở hữu self.nha_hang -> admin không xóa được A.
+        r = self.client_admin.delete(f"/api/nguoi-dung/{self.a.id}/")
+        self.assertEqual(r.status_code, 400, r.data)
+        self.assertTrue(NguoiDung.objects.filter(pk=self.a.id).exists())
+        self.assertTrue(NhaHang.objects.filter(pk=self.nha_hang.id).exists())
+
+        # B tạo thẻ -> B không xóa được kể cả khi chưa có quán.
+        r = self.client_b.post(
+            "/api/the-mon-an/",
+            {"ten_the": "Thẻ của B"},
+            format="json",
+        )
+        self.assertEqual(r.status_code, 201, r.data)
+        the_id = r.data["id"]
+        r = self.client_admin.delete(f"/api/nguoi-dung/{self.b.id}/")
+        self.assertEqual(r.status_code, 400, r.data)
+        self.assertTrue(NguoiDung.objects.filter(pk=self.b.id).exists())
+        self.assertTrue(TheMonAn.objects.filter(pk=the_id).exists())
+
+        # Người dùng không sở hữu dữ liệu dùng chung vẫn xóa được.
+        nguoi_xoa = NguoiDung.objects.create_user(
+            username="nguoi_xoa_duoc",
+            email="nguoi_xoa_duoc@example.com",
+            password="matkhau123",
+        )
+        r = self.client_admin.delete(f"/api/nguoi-dung/{nguoi_xoa.id}/")
+        self.assertEqual(r.status_code, 204, r.data)
+        self.assertFalse(NguoiDung.objects.filter(pk=nguoi_xoa.id).exists())
 
     def test_chi_sua_xoa_bai_da_duyet(self):
         """Chủ bài chỉ được sửa/xóa khi bài đã ở trạng thái đã đăng."""

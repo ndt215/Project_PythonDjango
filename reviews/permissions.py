@@ -28,6 +28,10 @@ class ChuSoHuuHoacQuanTri(BasePermission):
     - Ai cũng đọc được (GET).
     - Phải đăng nhập mới được ghi.
     - Chỉ chủ sở hữu hoặc quản trị viên mới được sửa/xóa.
+
+    Chủ sở hữu là người được lưu ở cột khóa ngoại của chính bản ghi:
+    - Hầu hết bảng: ``nguoi_dung_id``.
+    - Riêng TheoDoi: ``nguoi_theo_doi_id`` (người đi theo dõi).
     """
 
     message = "Bạn chỉ được thay đổi dữ liệu của chính mình."
@@ -43,20 +47,12 @@ class ChuSoHuuHoacQuanTri(BasePermission):
         if la_quan_tri(request.user):
             return True
 
-        # Chủ sở hữu trực tiếp
+        # Chủ sở hữu được lưu trực tiếp trên bản ghi.
         chu_so_huu_id = getattr(obj, "nguoi_dung_id", None)
 
-        # Bảng TheoDoi dùng tên khác
+        # Bảng TheoDoi dùng tên khác.
         if chu_so_huu_id is None:
             chu_so_huu_id = getattr(obj, "nguoi_theo_doi_id", None)
-
-        # HinhAnh / ChamDiem: chủ sở hữu nằm ở bài review.
-        # Chú ý: TheMonAn có quan hệ ngược tên bai_review (ManyRelatedManager),
-        # không phải FK tới BaiReview — phải kiểm tra kiểu trước khi đọc.
-        if chu_so_huu_id is None:
-            bai_review = getattr(obj, "bai_review", None)
-            if bai_review is not None and hasattr(bai_review, "nguoi_dung_id"):
-                chu_so_huu_id = bai_review.nguoi_dung_id
 
         return chu_so_huu_id == request.user.id
 

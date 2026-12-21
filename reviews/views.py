@@ -14,6 +14,7 @@ CRUD (List / Create / Retrieve / Update / Destroy) mà không phải viết nhi�
 Tài liệu: https://www.django-rest-framework.org/api-guide/viewsets/
 """
 from django.db.models import Q #query,hỗ trợ thêm OR với NOT
+from django.db.models.deletion import ProtectedError
 
 from rest_framework.decorators import action #hỗ trợ viết thêm api mong muốn
 
@@ -103,6 +104,23 @@ class NguoiDungViewSet(viewsets.ModelViewSet):
     #Bộ lọc áp dụng lên queryset
     search_fields = ["username", "ho_ten", "email"]
     ordering_fields = ["ngay_tao", "username"]
+
+    def destroy(self, request, *args, **kwargs):
+        """
+        NhaHang.nguoi_dung / TheMonAn.nguoi_dung dùng PROTECT nên không thể
+        xóa người dùng còn sở hữu quán/thẻ. Trả 400 thay vì lỗi 500.
+        """
+        try:
+            return super().destroy(request, *args, **kwargs)
+        except ProtectedError:
+            raise ValidationError(
+                {
+                    "chi_tiet": (
+                        "Không thể xóa người dùng vì họ đang là người đăng của "
+                        "nhà hàng hoặc thẻ món ăn. Hãy xóa các dữ liệu đó trước."
+                    )
+                }
+            )
 
 
 # ===========================================================================
