@@ -1,7 +1,7 @@
 # Postman — Măm Măm Food Review
 
-> Cập nhật 21/12/2026 theo logic phân quyền chủ sở hữu cho nhà hàng / thẻ món ăn (migration `0007`).
-> Đã chạy lại toàn bộ trên DB tạm: **150/150 request, 215/215 test PASS** (xem mục 9).
+> Cập nhật 22/12/2026: folder 02 test thành viên tạo/sửa/xóa nhà hàng, folder 06 theo dõi thành viên B.
+> Đã chạy lại toàn bộ trên DB tạm: **153/153 request, 218/218 test PASS** (xem mục 9).
 
 Thư mục này chứa bộ request Postman để test toàn bộ API của dự án, dùng để demo/quay video hoặc kiểm thử thủ công.
 
@@ -9,7 +9,7 @@ Thư mục này chứa bộ request Postman để test toàn bộ API của dự
 
 | File | Mục đích |
 | --- | --- |
-| `MamMam.postman_collection.json` | Bộ request chia theo **10 folder** (150 request, gồm cả folder 09 mới) |
+| `MamMam.postman_collection.json` | Bộ request chia theo **10 folder** (153 request, gồm cả folder 09 mới) |
 | `MamMam.postman_environment.json` | Biến môi trường: `baseUrl`, token, ID bản ghi (29 biến) |
 
 ## 2. Có gì mới so với bản cũ (21/12/2026)
@@ -34,6 +34,8 @@ Thư mục này chứa bộ request Postman để test toàn bộ API của dự
 - Thêm test chống trùng: thích trùng `400`, lưu quán trùng `400`, theo dõi trùng `400`, tự theo dõi chính mình `400`.
 - Thêm test: thành viên B không sửa được bài của A (`403`), thành viên không đổi trạng thái bài (`403`), khách không gửi báo cáo (`401`), B không xem báo cáo của A (`404`).
 - Thêm test bài chờ duyệt ẩn với khách/B (`404`), nhưng tác giả/admin vẫn xem được (`200`).
+- **Folder 02:** bỏ request admin tạo nhà hàng; thành viên A tạo nhà hàng (`201`), người đăng sửa (`200`), thành viên khác sửa (`403`), người đăng xóa (`403`), tạo trùng tên (`400`).
+- **Folder 06:** A theo dõi thành viên B (`201`) thay vì theo dõi admin; theo dõi lại B bị chặn (`400`).
 
 ### 2.3. Phân quyền nhà hàng / thẻ món ăn theo chủ sở hữu (mới 21/12/2026)
 
@@ -122,11 +124,11 @@ Có thể chạy nhanh cả folder: chuột phải folder → **Run folder** →
 | Folder | Số request | Nội dung / kết quả chính |
 | --- | --- | --- |
 | **01 - Xác thực** | 9 | Tạo thành viên A (username tự sinh), đăng nhập A, hồ sơ, đăng nhập admin, tạo thành viên B, đăng nhập B; kiểm tra sai mật khẩu `400`, khách xem hồ sơ `401`, mật khẩu nhập lại không khớp `400` |
-| **02 - Nhà hàng & thẻ món ăn** | 10 | Thành viên tạo thẻ `201`; trùng tên `400`; người tạo sửa thẻ `200`; người tạo xóa thẻ `403`; admin sửa thẻ `200`; danh sách nhà hàng công khai; admin tạo nhà hàng `201`, trùng tên `400`; tìm kiếm và lọc `loai_am_thuc` |
+| **02 - Nhà hàng & thẻ món ăn** | 13 | Thành viên tạo thẻ `201`; trùng tên `400`; người tạo sửa thẻ `200`; người tạo xóa thẻ `403`; admin sửa thẻ `200`; danh sách nhà hàng công khai; **thành viên A tạo nhà hàng `201`**, trùng tên `400`, người đăng sửa `200`, thành viên khác sửa `403`, người đăng xóa `403`; tìm kiếm và lọc `loai_am_thuc` |
 | **03 - Bài review** | 13 | Tạo bài với quán có sẵn / quán mới `201`; bài chờ duyệt: khách & B `404`, A & admin `200`; thiếu nhà hàng `400`; gửi cả `nha_hang` và `nha_hang_moi` `400`; admin duyệt `200`; chủ bài sửa khi đã duyệt `200`; admin đổi trạng thái `200` |
 | **04 - Chấm điểm & bình luận** | 5 | Chấm điểm `201`, chấm trùng `400`, danh sách điểm; bình luận `201`, danh sách bình luận |
 | **05 - Hình ảnh** | 2 | Upload ảnh `201` (**chọn file thủ công**), danh sách ảnh theo bài |
-| **06 - Tương tác** | 8 | A thích bài, lưu quán, theo dõi admin `201`; B thích bài của A `201`; thích trùng / lưu trùng / theo dõi trùng / tự theo dõi đều `400` |
+| **06 - Tương tác** | 8 | A thích bài, lưu quán, **theo dõi thành viên B** `201`; B thích bài của A `201`; thích trùng / lưu trùng / theo dõi trùng (B) / tự theo dõi đều `400` |
 | **07 - Báo cáo** | 10 | A gửi báo cáo `201`, chưa xử lý thì A không thấy `404`; admin xem `200` và chuyển `da_xu_ly`; A thấy báo cáo đã xử lý `200`; B không thấy báo cáo của A `404`; A sửa báo cáo `403`; khách gửi báo cáo `401` |
 | **08 - Thống kê & kiểm tra quyền** | 11 | Admin xem tổng quan `200`; thành viên tạo nhà hàng trực tiếp `201` (xem 2.3), người đăng sửa nhà hàng `200`, người đăng xóa `403`, admin xóa `204`; thành viên xem người dùng/tổng quan `403`, admin xem người dùng `200`; B sửa bài A `403`; thành viên duyệt bài/đổi trạng thái `403` |
 | **09 - Quyền xem dữ liệu (mới 2026-12-20)** | 80 (2 subfolder) | **A.** Lượt thích, quán yêu thích, theo dõi (21 request). **B.** Ẩn / chờ duyệt bài review đã có dữ liệu (59 request). Chi tiết ở mục 7 |
@@ -156,7 +158,7 @@ Chạy sau folder 01 → 08, trước folder 10. Gồm 2 subfolder:
 | --- | --- |
 | Lượt thích (01–06) | 01 khách `401`; 02 B chỉ thấy lượt thích do B tạo (có `luot_thich_b_id`, **không** có `luot_thich_id` của A); 03 B xem chi tiết lượt thích của A `404`; 04 A (tác giả bài) thấy cả lượt thích của A và của B trên bài mình `200`; 05 admin thấy tất cả `200`; 06 B xóa lượt thích của A bị chặn (`403` hoặc `404`) |
 | Quán yêu thích (07–12) | 07 khách `401`; 08 B thấy danh sách rỗng (`count = 0`); 09 B xem chi tiết bookmark của A `404`; 10 A chỉ thấy bookmark của mình (`quan_yeu_thich_id`) `200`; 11 admin thấy bookmark của A `200`; 12 B xóa bookmark của A bị chặn (`403`/`404`) |
-| Theo dõi (13–21) | 13 khách `401`; 14 B chưa liên quan gì → danh sách rỗng `200`; **15 A theo dõi B** `201` (lưu `theo_doi_b_id`); 16 B thấy đúng quan hệ A→B (`count = 1`), không thấy A→admin; 17 B xem chi tiết A→admin `404`; 18 B xem chi tiết A→B `200`; 19 A thấy cả A→admin và A→B `200`; 20 admin thấy tất cả `200`; 21 B xóa quan hệ A→admin bị chặn (`403`/`404`) |
+| Theo dõi (13–21) | 13 khách `401`; 14 B thấy đúng quan hệ **A→B đã tạo ở folder 06** (`count = 1`, `theo_doi_b_id`); **15 A theo dõi admin** `201` (lưu `theo_doi_id`); 16 B thấy đúng quan hệ A→B (`count = 1`), không thấy A→admin; 17 B xem chi tiết A→admin `404`; 18 B xem chi tiết A→B `200`; 19 A thấy cả A→admin và A→B `200`; 20 admin thấy tất cả `200`; 21 B xóa quan hệ A→admin bị chặn (`403`/`404`) |
 
 ### B. Dữ liệu liên quan bài review khi ẩn / chờ duyệt (request 01–59)
 
@@ -179,14 +181,15 @@ Kịch bản dùng lại bài **`bai_review_id`** đã được duyệt ở fold
 | `memberUsername` | Pre-request đăng ký A (tự sinh theo timestamp) |
 | `adminToken`, `admin_id` | Đăng nhập admin |
 | `token_b`, `memberBUsername`, `nguoi_dung_b_id` | Đăng ký/đăng nhập thành viên B |
-| `nha_hang_id`, `admin_nha_hang_id`, `quan_ten` | Danh sách / tạo nhà hàng |
+| `nha_hang_id`, `quan_ten` | Danh sách / thành viên tạo nhà hàng ở folder 02 |
 | `the_id`, `the_ten` | Tạo/sửa thẻ món ăn |
 | `bai_review_id` | Tạo bài review với quán có sẵn |
 | `bai_review_moi_id` | Tạo bài review với quán mới |
 | `cham_diem_id`, `binh_luan_id`, `hinh_anh_id` | Chấm điểm, bình luận, upload ảnh |
 | `luot_thich_id`, `luot_thich_b_id` | A thích bài, B thích bài của A |
 | `quan_yeu_thich_id` | A lưu quán |
-| `theo_doi_id`, `theo_doi_b_id` | A theo dõi admin, A theo dõi B |
+| `theo_doi_b_id` | A theo dõi B ở folder 06 |
+| `theo_doi_id` | A theo dõi admin ở folder 09.A request 15 |
 | `bao_cao_id` | A gửi báo cáo |
 | `nha_hang_member_id` | Thành viên tạo nhà hàng ở folder 08 (bị xóa sau khi admin xóa) |
 
@@ -194,7 +197,7 @@ Không cần copy token thủ công. Nếu muốn chạy lại từ đầu sạc
 
 ## 9. Kết quả mong đợi
 
-- Toàn bộ **150 request**, **215/215 test block** và **249 assertion** (`pm.expect` + kiểm tra status) đều PASS khi chạy đủ 01 → 10 và có upload ảnh ở folder 05 (kiểm tra ngày 21/12/2026 trên DB tạm, admin `AdminTest` / `matkhau123`).
+- Toàn bộ **153 request**, **218/218 test block** và **258 assertion** (`pm.expect` + kiểm tra status) đều PASS khi chạy đủ 01 → 10 và có upload ảnh ở folder 05 (kiểm tra ngày 22/12/2026 trên DB tạm, admin `AdminTest` / `matkhau123`).
 - Mã trạng thái chính:
   - Đăng ký/đăng nhập thành công `200/201`; hồ sơ/đăng nhập sai/khách hồ sơ: `200`, `400`, `401`.
   - Tạo thẻ/nhà hàng (thành viên hoặc admin)/bài review/chấm điểm/bình luận/ảnh/tương tác/báo cáo: `201`.
@@ -219,7 +222,7 @@ Không cần copy token thủ công. Nếu muốn chạy lại từ đầu sạc
 | `404` ở mọi request | Sai `baseUrl` (phải `http://127.0.0.1:8000`, không có dấu `/` cuối) hoặc chưa bật `runserver` |
 | `500 APPEND_SLASH` khi dùng Newman | Bản collection cũ thiếu dấu `/` cuối trong `path`; bản mới đã thêm phần tử rỗng cuối `path` cho mọi URL nên chạy được cả Postman và Newman |
 | Upload ảnh lỗi / `nhieu` test ảnh bị bỏ qua | Chưa chọn file ở field `hinh_anh` (folder 05, request 01). Chọn ảnh JPG/PNG rồi Send lại |
-| `nha_hang_id` rỗng | Chạy lại folder 02 request 03/04 (danh sách hoặc tạo nhà hàng admin) |
+| `nha_hang_id` rỗng | Chạy lại folder 02 request 07 (thành viên tạo nhà hàng `POST /api/nha-hang/`) |
 | Folder 09 báo `count` lệch / variable undefined | Phải chạy liền mạch 01 → 09 trong cùng một lần (environment còn giữ token/ID). Chạy lại từ folder 01 nếu đã bấm Đăng xuất ở folder 10 |
 | Chạy lại cụm bị lỗi trùng tên | Các request dùng `{{$timestamp}}` nên tên mới mỗi giây; đợi 1 giây hoặc chạy lại từ folder 01 |
 | Newman báo `Identifier 'data' has already been declared` | Lỗi tương thích Newman + Node 24 với script `const`. Collection mới đã bọc script trong IIFE nên chạy được trên Newman 6.2.3 + Node 24 |

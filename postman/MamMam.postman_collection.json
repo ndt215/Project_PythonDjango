@@ -781,7 +781,7 @@
           ]
         },
         {
-          "name": "07. Tạo nhà hàng (admin)",
+          "name": "07. Thành viên tạo nhà hàng (mong đợi 201)",
           "request": {
             "method": "POST",
             "header": [
@@ -791,7 +791,7 @@
               },
               {
                 "key": "Authorization",
-                "value": "Token {{adminToken}}"
+                "value": "Token {{token}}"
               }
             ],
             "url": {
@@ -823,12 +823,12 @@
                 "type": "text/javascript",
                 "exec": [
                   "(function () {",
-                  "pm.test(\"Tạo nhà hàng 201\", function () {",
+                  "pm.test(\"Thành viên tạo nhà hàng 201\", function () {",
                   "    pm.response.to.have.status(201);",
+                  "    pm.expect(pm.response.json().nguoi_dung).to.eql(Number(pm.environment.get(\"nguoi_dung_id\")));",
                   "});",
                   "const data = pm.response.json();",
                   "pm.environment.set(\"nha_hang_id\", data.id);",
-                  "pm.environment.set(\"admin_nha_hang_id\", data.id);",
                   "pm.environment.set(\"quan_ten\", data.ten_quan);",
                   "})();"
                 ]
@@ -847,7 +847,7 @@
               },
               {
                 "key": "Authorization",
-                "value": "Token {{adminToken}}"
+                "value": "Token {{token}}"
               }
             ],
             "url": {
@@ -889,7 +889,152 @@
           ]
         },
         {
-          "name": "09. Tìm kiếm nhà hàng",
+          "name": "09. Người đăng sửa nhà hàng (mong đợi 200)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Token {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/nha-hang/{{nha_hang_id}}/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "nha-hang",
+                "{{nha_hang_id}}",
+                ""
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"so_dien_thoai\": \"0912345678\",\n  \"quan_huyen\": \"Quận 3\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "pm.test(\"Người đăng sửa được nhà hàng của mình 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().nguoi_dung).to.eql(Number(pm.environment.get(\"nguoi_dung_id\")));",
+                  "    pm.expect(pm.response.json().so_dien_thoai).to.eql(\"0912345678\");",
+                  "});",
+                  "})();"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "10. Thành viên khác sửa nhà hàng (mong đợi 403)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Token {{token_b}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/nha-hang/{{nha_hang_id}}/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "nha-hang",
+                "{{nha_hang_id}}",
+                ""
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"so_dien_thoai\": \"0999999999\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "pm.test(\"Thành viên khác không được sửa nhà hàng 403\", function () {",
+                  "    pm.response.to.have.status(403);",
+                  "});",
+                  "})();"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "11. Người đăng xóa nhà hàng (mong đợi 403 - chỉ admin được xóa)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Token {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/nha-hang/{{nha_hang_id}}/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "nha-hang",
+                "{{nha_hang_id}}",
+                ""
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "pm.test(\"Người đăng không được xóa nhà hàng 403 (chỉ admin được xóa)\", function () {",
+                  "    pm.response.to.have.status(403);",
+                  "});",
+                  "})();"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "12. Tìm kiếm nhà hàng",
           "request": {
             "method": "GET",
             "header": [],
@@ -928,7 +1073,7 @@
           ]
         },
         {
-          "name": "10. Lọc nhà hàng theo loại ẩm thực",
+          "name": "13. Lọc nhà hàng theo loại ẩm thực",
           "request": {
             "method": "GET",
             "header": [],
@@ -2067,7 +2212,7 @@
           ]
         },
         {
-          "name": "03. Theo dõi admin",
+          "name": "03. A theo dõi thành viên B",
           "request": {
             "method": "POST",
             "header": [
@@ -2093,7 +2238,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\"nguoi_duoc_theo_doi\": {{admin_id}}}",
+              "raw": "{\"nguoi_duoc_theo_doi\": {{nguoi_dung_b_id}}}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -2108,11 +2253,13 @@
                 "type": "text/javascript",
                 "exec": [
                   "(function () {",
-                  "pm.test(\"Theo dõi 201\", function () {",
+                  "pm.test(\"A theo dõi B 201\", function () {",
                   "    pm.response.to.have.status(201);",
+                  "    pm.expect(pm.response.json().nguoi_duoc_theo_doi).to.eql(Number(pm.environment.get(\"nguoi_dung_b_id\")));",
+                  "    pm.expect(pm.response.json().nguoi_theo_doi).to.eql(Number(pm.environment.get(\"nguoi_dung_id\")));",
                   "});",
                   "const data = pm.response.json();",
-                  "pm.environment.set(\"theo_doi_id\", data.id);",
+                  "pm.environment.set(\"theo_doi_b_id\", data.id);",
                   "})();"
                 ]
               }
@@ -2276,7 +2423,7 @@
           ]
         },
         {
-          "name": "07. A theo dõi admin lần nữa (mong đợi 400)",
+          "name": "07. A theo dõi B lần nữa (mong đợi 400)",
           "request": {
             "method": "POST",
             "header": [
@@ -2302,7 +2449,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"nguoi_duoc_theo_doi\": \"{{admin_id}}\"\n}",
+              "raw": "{\n  \"nguoi_duoc_theo_doi\": \"{{nguoi_dung_b_id}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -3880,7 +4027,7 @@
               ]
             },
             {
-              "name": "14. B xem theo dõi khi chưa có quan hệ (rỗng 200)",
+              "name": "14. B xem theo dõi (thấy A đang theo dõi mình)",
               "request": {
                 "method": "GET",
                 "header": [
@@ -3913,8 +4060,10 @@
                       "    pm.response.to.have.status(200);",
                       "});",
                       "const data = pm.response.json();",
-                      "pm.test(\"B chưa liên quan quan hệ theo dõi nào nên danh sách rỗng\", function () {",
-                      "    pm.expect(data.count).to.eql(0);",
+                      "const ids = data.results.map(function (item) { return item.id; });",
+                      "pm.test(\"B thấy đúng quan hệ A → B đã tạo ở folder 06\", function () {",
+                      "    pm.expect(data.count).to.eql(1);",
+                      "    pm.expect(ids).to.include(Number(pm.environment.get(\"theo_doi_b_id\")));",
                       "});",
                       "})();"
                     ]
@@ -3923,7 +4072,7 @@
               ]
             },
             {
-              "name": "15. A theo dõi thành viên B",
+              "name": "15. A theo dõi admin",
               "request": {
                 "method": "POST",
                 "header": [
@@ -3949,7 +4098,7 @@
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"nguoi_duoc_theo_doi\": \"{{nguoi_dung_b_id}}\"\n}",
+                  "raw": "{\n  \"nguoi_duoc_theo_doi\": \"{{admin_id}}\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -3964,11 +4113,11 @@
                     "type": "text/javascript",
                     "exec": [
                       "(function () {",
-                      "pm.test(\"A theo dõi B 201\", function () {",
+                      "pm.test(\"A theo dõi admin 201\", function () {",
                       "    pm.response.to.have.status(201);",
                       "});",
                       "const data = pm.response.json();",
-                      "pm.environment.set(\"theo_doi_b_id\", data.id);",
+                      "pm.environment.set(\"theo_doi_id\", data.id);",
                       "})();"
                     ]
                   }
