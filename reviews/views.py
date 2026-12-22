@@ -13,6 +13,7 @@ CRUD (List / Create / Retrieve / Update / Destroy) mà không phải viết nhi�
 
 Tài liệu: https://www.django-rest-framework.org/api-guide/viewsets/
 """
+from django.db import transaction
 from django.db.models import Q #query,hỗ trợ thêm OR với NOT
 from django.db.models.deletion import ProtectedError
 
@@ -107,20 +108,40 @@ class NguoiDungViewSet(viewsets.ModelViewSet):
 
     def destroy(self, request, *args, **kwargs):
         """
-        NhaHang.nguoi_dung / TheMonAn.nguoi_dung dùng PROTECT nên không thể
-        xóa người dùng còn sở hữu quán/thẻ. Trả 400 thay vì lỗi 500.
+        Xóa người dùng nhưng GIỮ LẠI tài nguyên dùng chung:
+        - Nhà hàng / thẻ món ăn do người này đăng được chuyển quyền sở hữu
+          sang admin đang thực hiện thao tác xóa.
+        - Dữ liệu cá nhân của người dùng (bài review, điểm, ảnh, bình luận,
+          lượt thích, bookmark, theo dõi, báo cáo, token) vẫn bị xóa theo
+          CASCADE như bình thường.
+
+        Toàn bộ nằm trong một transaction: nếu xóa người dùng thất bại thì
+        việc chuyển quyền sở hữu cũng được rollback.
         """
-        try:
-            return super().destroy(request, *args, **kwargs)
-        except ProtectedError:
-            raise ValidationError(
-                {
-                    "chi_tiet": (
-                        "Không thể xóa người dùng vì họ đang là người đăng của "
-                        "nhà hàng hoặc thẻ món ăn. Hãy xóa các dữ liệu đó trước."
-                    )
-                }
-            )
+        with transaction.atomic():
+            nguoi_dung = self.get_object()
+            admin_id = request.user.pk
+
+            if nguoi_dung.pk != admin_id:
+                NhaHang.objects.filter(nguoi_dung_id=nguoi_dung.pk).update(
+                    nguoi_dung_id=admin_id
+                )
+                TheMonAn.objects.filter(nguoi_dung_id=nguoi_dung.pk).update(
+                    nguoi_dung_id=admin_id
+                )
+
+            try:
+                return super().destroy(request, *args, **kwargs)
+            except ProtectedError:
+                # Ví dụ admin tự xóa tài khoản của mình khi đang sở hữu quán/thẻ.
+                raise ValidationError(
+                    {
+                        "chi_tiet": (
+                            "Không thể xóa người dùng vì vẫn còn tài nguyên dùng chung "
+                            "không thể chuyển quyền sở hữu. Hãy xử lý dữ liệu đó trước."
+                        )
+                    }
+                )
 
 
 # ===========================================================================

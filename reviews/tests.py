@@ -420,15 +420,19 @@ class ChamDiemVaHinhAnhTests(TestCase):
         self.assertEqual(r.status_code, 204, r.data)
         self.assertFalse(NhaHang.objects.filter(pk=nha_hang_id).exists())
 
-    def test_khong_xoa_duoc_nguoi_dung_con_so_huu_nha_hang_hoac_the(self):
-        """Nhà hàng/thẻ dùng chung nên PROTECT: xóa người sở hữu sẽ bị chặn."""
-        # A đang sở hữu self.nha_hang -> admin không xóa được A.
+    def test_xoa_nguoi_dung_chuyen_tai_nguyen_dung_chung_cho_admin(self):
+        """Xóa người dùng: quán/thẻ dùng chung được chuyển cho admin, không bị xóa."""
+        # A đang sở hữu self.nha_hang -> xóa A thì quán được chuyển cho admin.
         r = self.client_admin.delete(f"/api/nguoi-dung/{self.a.id}/")
-        self.assertEqual(r.status_code, 400, r.data)
-        self.assertTrue(NguoiDung.objects.filter(pk=self.a.id).exists())
+        self.assertEqual(r.status_code, 204, r.data)
+        self.assertFalse(NguoiDung.objects.filter(pk=self.a.id).exists())
         self.assertTrue(NhaHang.objects.filter(pk=self.nha_hang.id).exists())
+        self.nha_hang.refresh_from_db()
+        self.assertEqual(self.nha_hang.nguoi_dung_id, self.admin.id)
+        # Dữ liệu cá nhân của A (bài review) vẫn bị xóa theo CASCADE.
+        self.assertFalse(BaiReview.objects.filter(pk=self.bai.id).exists())
 
-        # B tạo thẻ -> B không xóa được kể cả khi chưa có quán.
+        # B tạo thẻ -> xóa B thì thẻ vẫn còn và thuộc về admin.
         r = self.client_b.post(
             "/api/the-mon-an/",
             {"ten_the": "Thẻ của B"},
@@ -437,9 +441,13 @@ class ChamDiemVaHinhAnhTests(TestCase):
         self.assertEqual(r.status_code, 201, r.data)
         the_id = r.data["id"]
         r = self.client_admin.delete(f"/api/nguoi-dung/{self.b.id}/")
-        self.assertEqual(r.status_code, 400, r.data)
-        self.assertTrue(NguoiDung.objects.filter(pk=self.b.id).exists())
+        self.assertEqual(r.status_code, 204, r.data)
+        self.assertFalse(NguoiDung.objects.filter(pk=self.b.id).exists())
         self.assertTrue(TheMonAn.objects.filter(pk=the_id).exists())
+        self.assertEqual(
+            TheMonAn.objects.get(pk=the_id).nguoi_dung_id,
+            self.admin.id,
+        )
 
         # Người dùng không sở hữu dữ liệu dùng chung vẫn xóa được.
         nguoi_xoa = NguoiDung.objects.create_user(
@@ -450,6 +458,13 @@ class ChamDiemVaHinhAnhTests(TestCase):
         r = self.client_admin.delete(f"/api/nguoi-dung/{nguoi_xoa.id}/")
         self.assertEqual(r.status_code, 204, r.data)
         self.assertFalse(NguoiDung.objects.filter(pk=nguoi_xoa.id).exists())
+
+        # Admin tự xóa chính mình khi đang sở hữu quán -> không thể chuyển
+        # quyền cho chính mình, bị chặn 400 và dữ liệu chung vẫn còn.
+        r = self.client_admin.delete(f"/api/nguoi-dung/{self.admin.id}/")
+        self.assertEqual(r.status_code, 400, r.data)
+        self.assertTrue(NguoiDung.objects.filter(pk=self.admin.id).exists())
+        self.assertTrue(NhaHang.objects.filter(pk=self.nha_hang.id).exists())
 
     def test_chi_sua_xoa_bai_da_duyet(self):
         """Chủ bài chỉ được sửa/xóa khi bài đã ở trạng thái đã đăng."""

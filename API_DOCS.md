@@ -125,7 +125,8 @@ Kết quả:
 
 - **Chỉ admin** được dùng toàn bộ CRUD.
 - Thành viên xem hồ sơ bản thân qua `/api/ho-so/`.
-- Xóa người dùng sẽ xóa theo dữ liệu cá nhân của họ (bài review, điểm, ảnh, bình luận, lượt thích, bookmark, theo dõi, báo cáo, token). Tuy nhiên **không xóa được** người đang là người đăng của nhà hàng/thẻ món ăn: API trả `400` (khóa ngoại `PROTECT` vì nhà hàng/thẻ là dữ liệu dùng chung).
+- Xóa người dùng sẽ xóa theo dữ liệu cá nhân của họ (bài review, điểm, ảnh, bình luận, lượt thích, bookmark, theo dõi, báo cáo, token). Nhà hàng/thẻ món ăn do họ đăng **không bị xóa** mà được chuyển quyền sở hữu sang admin đang thực hiện xóa.
+- Không thể tự xóa tài khoản của chính admin khi tài khoản đó còn sở hữu nhà hàng/thẻ (không có người nhận quyền sở hữu): API trả `400`.
 
 Bộ lọc:
 
@@ -148,7 +149,7 @@ Bộ lọc:
 - Thành viên có thể tạo nhà hàng mới **kèm bài review** qua `nha_hang_moi` (không cần gọi trực tiếp API nhà hàng).
 - Server tự gán `nguoi_dung` (người đăng) khi tạo quán, kể cả khi tạo qua `nha_hang_moi`; field này read-only, client không gửi/không đổi được.
 - Người đăng quán được sửa quán của mình; admin sửa được tất cả. Chỉ admin được xóa.
-- `nguoi_dung` là khóa ngoại bắt buộc (không được `NULL`) và dùng `PROTECT`: không thể xóa tài khoản đang là người đăng của quán.
+- `nguoi_dung` là khóa ngoại bắt buộc (không được `NULL`) và dùng `PROTECT`: khi xóa người dùng, quán không bị xóa theo mà được chuyển quyền sở hữu cho admin đang xóa.
 - Quản trị viên (superuser, staff hoặc `vai_tro = "quan_tri_vien"`) có toàn quyền: tạo, sửa, xóa mọi nhà hàng, kể cả nhà hàng của người khác.
 - Kiểm tra: tên quán không trùng (không phân biệt hoa/thường), `gia_den >= gia_tu`.
 - Slug tự sinh duy nhất.
@@ -192,7 +193,7 @@ Body mẫu:
 - Chặn trùng tên thẻ (không phân biệt hoa/thường, bỏ khoảng trắng).
 - Slug tự sinh.
 - Server tự gán `nguoi_dung` (người tạo) khi tạo thẻ; field này read-only. Người tạo thẻ được sửa thẻ của mình, admin sửa được tất cả; chỉ admin được xóa.
-- `nguoi_dung` là khóa ngoại bắt buộc (không được `NULL`) và dùng `PROTECT`: không thể xóa tài khoản đang là người tạo thẻ.
+- `nguoi_dung` là khóa ngoại bắt buộc (không được `NULL`) và dùng `PROTECT`: khi xóa người dùng, thẻ không bị xóa theo mà được chuyển quyền sở hữu cho admin đang xóa.
 - Quản trị viên (superuser, staff hoặc `vai_tro = "quan_tri_vien"`) có toàn quyền: tạo, sửa, xóa mọi thẻ, kể cả thẻ của người khác.
 
 Body:

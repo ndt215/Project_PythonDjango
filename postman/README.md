@@ -49,7 +49,7 @@ Model `NhaHang` và `TheMonAn` có thêm field `nguoi_dung` (người đăng / n
 | `DELETE /api/the-mon-an/{id}/` | `403` | `403` | `204` |
 
 - Quán tạo kèm bài review qua `nha_hang_moi` cũng lấy người viết bài làm `nguoi_dung`.
-- `nguoi_dung` là khóa ngoại bắt buộc (không null), dùng `PROTECT`: không xóa được tài khoản đang sở hữu quán/thẻ.
+- `nguoi_dung` là khóa ngoại bắt buộc (không null), dùng `PROTECT`: khi xóa người dùng, quán/thẻ do họ đăng không bị xóa mà được chuyển quyền sở hữu cho admin đang xóa.
 - Admin (`superuser`, `staff` hoặc `vai_tro = "quan_tri_vien"`) toàn quyền với mọi nhà hàng/thẻ.
 - Vì hành vi sửa đã đổi từ `403` sang `200` cho người đăng, **collection hoặc environment cũ trong Postman phải được import lại** theo bản mới.
 
