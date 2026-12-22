@@ -120,15 +120,7 @@ class NguoiDungViewSet(viewsets.ModelViewSet):
         """
         with transaction.atomic():
             nguoi_dung = self.get_object()
-            admin_id = request.user.pk
-
-            if nguoi_dung.pk != admin_id:
-                NhaHang.objects.filter(nguoi_dung_id=nguoi_dung.pk).update(
-                    nguoi_dung_id=admin_id
-                )
-                TheMonAn.objects.filter(nguoi_dung_id=nguoi_dung.pk).update(
-                    nguoi_dung_id=admin_id
-                )
+            nguoi_dung.chuyen_tai_nguyen_dung_chung(request.user)
 
             try:
                 return super().destroy(request, *args, **kwargs)

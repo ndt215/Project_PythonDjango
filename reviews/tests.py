@@ -7,7 +7,7 @@ Chạy:
 
 import io
 
-from django.test import TestCase, override_settings
+from django.test import Client, TestCase, override_settings
 from PIL import Image
 from rest_framework.test import APIClient
 
@@ -465,6 +465,54 @@ class ChamDiemVaHinhAnhTests(TestCase):
         self.assertEqual(r.status_code, 400, r.data)
         self.assertTrue(NguoiDung.objects.filter(pk=self.admin.id).exists())
         self.assertTrue(NhaHang.objects.filter(pk=self.nha_hang.id).exists())
+
+    def test_django_admin_xoa_nguoi_dung_va_chuyen_tai_nguyen_dung_chung(self):
+        """Django Admin cũng tự chuyển quán/thẻ cho admin thay vì chặn xóa."""
+        admin_client = Client()
+        admin_client.force_login(self.admin)
+        url = f"/admin/reviews/nguoidung/{self.a.id}/delete/"
+        # Lớp test đang override STORAGES chỉ có "default"; bổ sung
+        # "staticfiles" để template admin render được static.
+        storages = {
+            "default": {"BACKEND": "django.core.files.storage.InMemoryStorage"},
+            "staticfiles": {
+                "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"
+            },
+        }
+        with self.settings(STORAGES=storages):
+            # GET chỉ là trang xác nhận: không bị báo "Không thể xóa Người dùng",
+            # và không được thay đổi chủ sở hữu thật khi chưa bấm xác nhận.
+            r = admin_client.get(url)
+            self.assertEqual(r.status_code, 200)
+            self.assertNotContains(r, "Không thể xóa Người dùng")
+            self.nha_hang.refresh_from_db()
+            self.assertEqual(self.nha_hang.nguoi_dung_id, self.a.id)
+
+            r = admin_client.post(url, {"post": "yes"})
+            self.assertEqual(r.status_code, 302)
+            self.assertFalse(NguoiDung.objects.filter(pk=self.a.id).exists())
+            self.nha_hang.refresh_from_db()
+            self.assertEqual(self.nha_hang.nguoi_dung_id, self.admin.id)
+            self.assertFalse(BaiReview.objects.filter(pk=self.bai.id).exists())
+
+            # Thẻ do B tạo cũng được giữ lại và chuyển cho admin.
+            r = self.client_b.post(
+                "/api/the-mon-an/",
+                {"ten_the": "Thẻ của B"},
+                format="json",
+            )
+            self.assertEqual(r.status_code, 201, r.data)
+            the_id = r.data["id"]
+            r = admin_client.post(
+                f"/admin/reviews/nguoidung/{self.b.id}/delete/",
+                {"post": "yes"},
+            )
+            self.assertEqual(r.status_code, 302)
+            self.assertFalse(NguoiDung.objects.filter(pk=self.b.id).exists())
+            self.assertEqual(
+                TheMonAn.objects.get(pk=the_id).nguoi_dung_id,
+                self.admin.id,
+            )
 
     def test_chi_sua_xoa_bai_da_duyet(self):
         """Chủ bài chỉ được sửa/xóa khi bài đã ở trạng thái đã đăng."""

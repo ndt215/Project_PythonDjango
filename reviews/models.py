@@ -85,6 +85,23 @@ class NguoiDung(AbstractUser):
         """True nếu người dùng có vai trò quản trị viên."""
         return self.vai_tro == self.VaiTro.QUAN_TRI_VIEN
 
+    def chuyen_tai_nguyen_dung_chung(self, nguoi_nhan):
+        """
+        Chuyển quyền sở hữu nhà hàng / thẻ món ăn do người dùng này đăng
+        sang ``nguoi_nhan`` trước khi xóa tài khoản.
+
+        Dùng ``QuerySet.update()`` để không kích hoạt validate/signal thừa;
+        người gọi tự đảm bảo transaction nếu cần.
+        """
+        if nguoi_nhan is None or nguoi_nhan.pk == self.pk:
+            return
+        NhaHang.objects.filter(nguoi_dung_id=self.pk).update(
+            nguoi_dung_id=nguoi_nhan.pk
+        )
+        TheMonAn.objects.filter(nguoi_dung_id=self.pk).update(
+            nguoi_dung_id=nguoi_nhan.pk
+        )
+
 
 # ===========================================================================
 # 2. NHÀ HÀNG / QUÁN ĂN

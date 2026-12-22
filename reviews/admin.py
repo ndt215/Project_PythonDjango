@@ -7,6 +7,9 @@ Nhờ file này, sau khi tạo superuser bạn có thể quản lý toàn bộ d
 
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
+from django.core.exceptions import PermissionDenied
+from django.db import transaction
+from django.db.models.deletion import ProtectedError
 
 from .models import (
     BaiReview,
@@ -80,6 +83,43 @@ class NguoiDungAdmin(UserAdmin):
             },
         ),
     )
+
+    def get_deleted_objects(self, objs, request):
+        """
+        Nhà hàng/thẻ của người sắp xóa sẽ được chuyển quyền sở hữu cho admin
+        chứ không bị xóa. Tạm chuyển trong transaction rồi rollback để Django
+        tính đúng danh sách dữ liệu sẽ bị xóa (bài review, bình luận...).
+        """
+        objs = list(objs)
+        with transaction.atomic():
+            for obj in objs:
+                obj.chuyen_tai_nguyen_dung_chung(request.user)
+            ket_qua = super().get_deleted_objects(objs, request)
+            transaction.set_rollback(True)
+        return ket_qua
+
+    def delete_model(self, request, obj):
+        with transaction.atomic():
+            obj.chuyen_tai_nguyen_dung_chung(request.user)
+            try:
+                super().delete_model(request, obj)
+            except ProtectedError:
+                raise PermissionDenied(
+                    "Không thể xóa người dùng vì vẫn còn tài nguyên dùng chung "
+                    "không thể chuyển quyền sở hữu (ví dụ tài khoản tự xóa chính mình)."
+                )
+
+    def delete_queryset(self, request, queryset):
+        with transaction.atomic():
+            for obj in queryset:
+                obj.chuyen_tai_nguyen_dung_chung(request.user)
+            try:
+                super().delete_queryset(request, queryset)
+            except ProtectedError:
+                raise PermissionDenied(
+                    "Không thể xóa người dùng vì vẫn còn tài nguyên dùng chung "
+                    "không thể chuyển quyền sở hữu (ví dụ tài khoản tự xóa chính mình)."
+                )
 
 
 # ===========================================================================

@@ -125,7 +125,7 @@ Kết quả:
 
 - **Chỉ admin** được dùng toàn bộ CRUD.
 - Thành viên xem hồ sơ bản thân qua `/api/ho-so/`.
-- Xóa người dùng sẽ xóa theo dữ liệu cá nhân của họ (bài review, điểm, ảnh, bình luận, lượt thích, bookmark, theo dõi, báo cáo, token). Nhà hàng/thẻ món ăn do họ đăng **không bị xóa** mà được chuyển quyền sở hữu sang admin đang thực hiện xóa.
+- Xóa người dùng (qua API hoặc Django Admin) sẽ xóa theo dữ liệu cá nhân của họ (bài review, điểm, ảnh, bình luận, lượt thích, bookmark, theo dõi, báo cáo, token). Nhà hàng/thẻ món ăn do họ đăng **không bị xóa** mà được chuyển quyền sở hữu sang admin đang thực hiện xóa.
 - Không thể tự xóa tài khoản của chính admin khi tài khoản đó còn sở hữu nhà hàng/thẻ (không có người nhận quyền sở hữu): API trả `400`.
 
 Bộ lọc:
