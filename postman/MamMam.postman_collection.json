@@ -3035,194 +3035,7 @@
           ]
         },
         {
-          "name": "02. Thành viên tạo nhà hàng trực tiếp (mong đợi 201)",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              },
-              {
-                "key": "Authorization",
-                "value": "Token {{token}}"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/api/nha-hang/",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "nha-hang",
-                ""
-              ]
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"ten_quan\": \"Quán Không Được Tạo {{$timestamp}}\",\n  \"dia_chi\": \"3 Nguyễn Huệ\",\n  \"quan_huyen\": \"Quận 1\",\n  \"thanh_pho\": \"TP. Hồ Chí Minh\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "(function () {",
-                  "pm.test(\"Thành viên tạo nhà hàng trực tiếp 201\", function () {",
-                  "    pm.response.to.have.status(201);",
-                  "    pm.expect(pm.response.json().nguoi_dung).to.eql(Number(pm.environment.get(\"nguoi_dung_id\")));",
-                  "});",
-                  "const data = pm.response.json();",
-                  "pm.environment.set(\"nha_hang_member_id\", data.id);",
-                  "})();"
-                ]
-              }
-            }
-          ],
-          "description": "CẢNH BÁO LỆCH TÀI LIỆU: API_DOCS.md và collection cũ ghi admin-only (403), nhưng NhaHangViewSet.get_permissions hiện trả ChuSoHuuHoacQuanTri cho POST/PUT/PATCH → thành viên đã đăng nhập POST được (201). Test bám theo hành vi code hiện tại. Nếu chủ đích chỉ admin được tạo nhà hàng, hãy sửa get_permissions() rồi đổi lại kỳ vọng của request này thành 403."
-        },
-        {
-          "name": "03. Người đăng sửa nhà hàng vừa tạo (mong đợi 200)",
-          "request": {
-            "method": "PATCH",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              },
-              {
-                "key": "Authorization",
-                "value": "Token {{token}}"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/api/nha-hang/{{nha_hang_member_id}}/",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "nha-hang",
-                "{{nha_hang_member_id}}",
-                ""
-              ]
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"ten_quan\": \"Nhà hàng do A sửa {{$timestamp}}\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "(function () {",
-                  "pm.test(\"Người đăng sửa được nhà hàng của mình 200\", function () {",
-                  "    pm.response.to.have.status(200);",
-                  "    pm.expect(pm.response.json().nguoi_dung).to.eql(Number(pm.environment.get(\"nguoi_dung_id\")));",
-                  "});",
-                  "})();"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "04. Người đăng xóa nhà hàng vừa tạo (mong đợi 403)",
-          "request": {
-            "method": "DELETE",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Token {{token}}"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/api/nha-hang/{{nha_hang_member_id}}/",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "nha-hang",
-                "{{nha_hang_member_id}}",
-                ""
-              ]
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "(function () {",
-                  "pm.test(\"Chặn người đăng xóa nhà hàng 403 (chỉ admin được xóa)\", function () {",
-                  "    pm.response.to.have.status(403);",
-                  "});",
-                  "})();"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "05. Admin xóa nhà hàng vừa tạo (mong đợi 204)",
-          "request": {
-            "method": "DELETE",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Token {{adminToken}}"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/api/nha-hang/{{nha_hang_member_id}}/",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "nha-hang",
-                "{{nha_hang_member_id}}",
-                ""
-              ]
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "(function () {",
-                  "pm.test(\"Admin xóa nhà hàng 204\", function () {",
-                  "    pm.response.to.have.status(204);",
-                  "});",
-                  "pm.environment.unset(\"nha_hang_member_id\");",
-                  "})();"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "06. Thành viên xem người dùng (mong đợi 403)",
+          "name": "02. Thành viên xem người dùng (mong đợi 403)",
           "request": {
             "method": "GET",
             "header": [
@@ -3260,7 +3073,7 @@
           ]
         },
         {
-          "name": "07. Admin xem danh sách người dùng (mong đợi 200)",
+          "name": "03. Admin xem danh sách người dùng (mong đợi 200)",
           "request": {
             "method": "GET",
             "header": [
@@ -3302,7 +3115,7 @@
           ]
         },
         {
-          "name": "08. Thành viên xem thống kê tổng quan (mong đợi 403)",
+          "name": "04. Thành viên xem thống kê tổng quan (mong đợi 403)",
           "request": {
             "method": "GET",
             "header": [
@@ -3340,7 +3153,7 @@
           ]
         },
         {
-          "name": "09. Thành viên B sửa bài review của A (mong đợi 403)",
+          "name": "05. Thành viên B sửa bài review của A (mong đợi 403)",
           "request": {
             "method": "PATCH",
             "header": [
@@ -3392,7 +3205,7 @@
           ]
         },
         {
-          "name": "10. Thành viên tự duyệt bài (mong đợi 403)",
+          "name": "06. Thành viên tự duyệt bài (mong đợi 403)",
           "request": {
             "method": "POST",
             "header": [
@@ -3432,7 +3245,7 @@
           ]
         },
         {
-          "name": "11. Thành viên đổi trạng thái bài review (mong đợi 403)",
+          "name": "07. Thành viên đổi trạng thái bài review (mong đợi 403)",
           "request": {
             "method": "PATCH",
             "header": [

@@ -1,7 +1,7 @@
 # Postman — Măm Măm Food Review
 
-> Cập nhật 22/12/2026: folder 02 test thành viên tạo/sửa/xóa nhà hàng, folder 06 theo dõi thành viên B.
-> Đã chạy lại toàn bộ trên DB tạm: **153/153 request, 218/218 test PASS** (xem mục 9).
+> Cập nhật 23/12/2026: xóa 4 request nhà hàng cũ ở folder 08 (đã có ở folder 02) và đánh số lại folder 08.
+> Collection hiện còn **149 request, 214 test block, 252 assertion**; các request còn lại giữ nguyên nội dung đã PASS trước đó (xem mục 9).
 
 Thư mục này chứa bộ request Postman để test toàn bộ API của dự án, dùng để demo/quay video hoặc kiểm thử thủ công.
 
@@ -9,7 +9,7 @@ Thư mục này chứa bộ request Postman để test toàn bộ API của dự
 
 | File | Mục đích |
 | --- | --- |
-| `MamMam.postman_collection.json` | Bộ request chia theo **10 folder** (153 request, gồm cả folder 09 mới) |
+| `MamMam.postman_collection.json` | Bộ request chia theo **10 folder** (149 request, gồm cả folder 09 mới) |
 | `MamMam.postman_environment.json` | Biến môi trường: `baseUrl`, token, ID bản ghi (29 biến) |
 
 ## 2. Có gì mới so với bản cũ (21/12/2026)
@@ -130,7 +130,7 @@ Có thể chạy nhanh cả folder: chuột phải folder → **Run folder** →
 | **05 - Hình ảnh** | 2 | Upload ảnh `201` (**chọn file thủ công**), danh sách ảnh theo bài |
 | **06 - Tương tác** | 8 | A thích bài, lưu quán, **theo dõi thành viên B** `201`; B thích bài của A `201`; thích trùng / lưu trùng / theo dõi trùng (B) / tự theo dõi đều `400` |
 | **07 - Báo cáo** | 10 | A gửi báo cáo `201`, chưa xử lý thì A không thấy `404`; admin xem `200` và chuyển `da_xu_ly`; A thấy báo cáo đã xử lý `200`; B không thấy báo cáo của A `404`; A sửa báo cáo `403`; khách gửi báo cáo `401` |
-| **08 - Thống kê & kiểm tra quyền** | 11 | Admin xem tổng quan `200`; thành viên tạo nhà hàng trực tiếp `201` (xem 2.3), người đăng sửa nhà hàng `200`, người đăng xóa `403`, admin xóa `204`; thành viên xem người dùng/tổng quan `403`, admin xem người dùng `200`; B sửa bài A `403`; thành viên duyệt bài/đổi trạng thái `403` |
+| **08 - Thống kê & kiểm tra quyền** | 7 | Admin xem tổng quan `200`; thành viên xem người dùng/tổng quan `403`, admin xem người dùng `200`; B sửa bài A `403`; thành viên duyệt bài/đổi trạng thái `403` |
 | **09 - Quyền xem dữ liệu (mới 2026-12-20)** | 80 (2 subfolder) | **A.** Lượt thích, quán yêu thích, theo dõi (21 request). **B.** Ẩn / chờ duyệt bài review đã có dữ liệu (59 request). Chi tiết ở mục 7 |
 | **10 - Đăng xuất** | 2 | A đăng xuất `200`; gọi hồ sơ bằng token cũ `401` |
 
@@ -191,13 +191,12 @@ Kịch bản dùng lại bài **`bai_review_id`** đã được duyệt ở fold
 | `theo_doi_b_id` | A theo dõi B ở folder 06 |
 | `theo_doi_id` | A theo dõi admin ở folder 09.A request 15 |
 | `bao_cao_id` | A gửi báo cáo |
-| `nha_hang_member_id` | Thành viên tạo nhà hàng ở folder 08 (bị xóa sau khi admin xóa) |
 
 Không cần copy token thủ công. Nếu muốn chạy lại từ đầu sạch sẽ, nên tạo lại environment (hoặc xóa giá trị các biến ID/token) rồi chạy lại 01 → 10; username thành viên luôn tự sinh mới nên không bị trùng.
 
 ## 9. Kết quả mong đợi
 
-- Toàn bộ **153 request**, **218/218 test block** và **258 assertion** (`pm.expect` + kiểm tra status) đều PASS khi chạy đủ 01 → 10 và có upload ảnh ở folder 05 (kiểm tra ngày 22/12/2026 trên DB tạm, admin `AdminTest` / `matkhau123`).
+- Trước khi xóa 4 request trùng ở folder 08, toàn bộ **153 request**, **218/218 test block** và **258 assertion** (`pm.expect` + kiểm tra status) đều PASS khi chạy đủ 01 → 10 và có upload ảnh ở folder 05 (kiểm tra ngày 22/12/2026 trên DB tạm, admin `AdminTest` / `matkhau123`). Sau khi xóa còn **149 request**, **214 test block** và **252 assertion**; nội dung các request còn lại không thay đổi.
 - Mã trạng thái chính:
   - Đăng ký/đăng nhập thành công `200/201`; hồ sơ/đăng nhập sai/khách hồ sơ: `200`, `400`, `401`.
   - Tạo thẻ/nhà hàng (thành viên hoặc admin)/bài review/chấm điểm/bình luận/ảnh/tương tác/báo cáo: `201`.
